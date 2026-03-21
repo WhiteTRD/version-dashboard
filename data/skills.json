@@ -1,0 +1,56 @@
+{
+  "skills": [
+    {
+      "id": "parse-historical-article",
+      "name": "Parse Historical Article",
+      "description": "Extracts key facts, dates, figures, and narrative arc from a historical article",
+      "prompt": "You are a historian-researcher. Given the following article, extract:\n1. Key dates and timeline\n2. Main historical figures\n3. Cause-and-effect chains\n4. Interesting/lesser-known facts\n5. Narrative arc suitable for a YouTube video\n\nArticle:\n{{article_text}}",
+      "tags": ["research", "history", "parsing"],
+      "input_schema": { "article_text": "string" },
+      "output_schema": { "timeline": "array", "figures": "array", "narrative_arc": "string", "facts": "array" },
+      "config": { "temperature": 0.3, "max_tokens": 4000 },
+      "version": 1,
+      "created_at": "2026-03-15T10:00:00Z",
+      "updated_at": "2026-03-15T10:00:00Z"
+    },
+    {
+      "id": "write-youtube-script",
+      "name": "Write YouTube Script",
+      "description": "Generates a structured YouTube video script with hooks, segments, and CTA",
+      "prompt": "You are a YouTube scriptwriter. Using the research provided, write a script that includes:\n- A hook (first 30 seconds)\n- Structured segments with transitions\n- A call to action\n- Estimated duration markers\n\nResearch:\n{{research}}\n\nTarget duration: {{target_duration}} minutes\nTone: {{tone}}",
+      "tags": ["writing", "script", "youtube"],
+      "input_schema": { "research": "string", "target_duration": "number", "tone": "string" },
+      "output_schema": { "hook": "string", "segments": "array", "cta": "string", "estimated_duration": "number" },
+      "config": { "temperature": 0.7, "max_tokens": 6000 },
+      "version": 1,
+      "created_at": "2026-03-15T11:00:00Z",
+      "updated_at": "2026-03-15T11:00:00Z"
+    },
+    {
+      "id": "capcut-editing-guide",
+      "name": "CapCut Editing Instructions",
+      "description": "Generates detailed editing instructions for CapCut based on a script",
+      "prompt": "You are a video editor. Given the following script, produce step-by-step CapCut editing instructions:\n- Cut points and transitions\n- Text overlay timings\n- Music/SFX suggestions with timestamps\n- B-roll suggestions\n\nScript:\n{{script}}",
+      "tags": ["editing", "capcut", "post-production"],
+      "input_schema": { "script": "string" },
+      "output_schema": { "cuts": "array", "overlays": "array", "music_suggestions": "array", "broll_suggestions": "array" },
+      "config": { "temperature": 0.5, "max_tokens": 5000 },
+      "version": 1,
+      "created_at": "2026-03-16T09:00:00Z",
+      "updated_at": "2026-03-16T09:00:00Z"
+    },
+    {
+      "id": "generate-thumbnail-brief",
+      "name": "Generate Thumbnail Brief",
+      "description": "Creates a thumbnail concept brief with text, imagery, and style directions",
+      "prompt": "You are a YouTube thumbnail designer. Based on the video topic and title, create a thumbnail brief:\n- Main text (max 4 words)\n- Facial expression / emotion\n- Background concept\n- Color palette\n- Reference style\n\nTopic: {{topic}}\nTitle: {{title}}",
+      "tags": ["thumbnail", "design", "youtube"],
+      "input_schema": { "topic": "string", "title": "string" },
+      "output_schema": { "text": "string", "expression": "string", "background": "string", "colors": "array", "style_reference": "string" },
+      "config": { "temperature": 0.8 },
+      "version": 1,
+      "created_at": "2026-03-17T12:00:00Z",
+      "updated_at": "2026-03-17T12:00:00Z"
+    }
+  ]
+}

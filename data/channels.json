@@ -1,0 +1,23 @@
+{
+  "channels": [
+    {
+      "id": "history-decoded",
+      "name": "History Decoded",
+      "description": "Deep dives into lesser-known historical events",
+      "youtube_url": "https://youtube.com/@history-decoded",
+      "youtube_handle": "@history-decoded",
+      "language": "uk",
+      "niche": "history-education",
+      "pipeline_ids": ["history-video-full"],
+      "default_pipeline_id": "history-video-full",
+      "settings": {
+        "default_language": "uk",
+        "default_tags": ["history", "ukraine", "education"],
+        "brand_colors": ["#1a1a2e", "#e94560", "#f5f5f5"],
+        "target_duration_minutes": 15
+      },
+      "created_at": "2026-03-10T08:00:00Z",
+      "updated_at": "2026-03-20T10:00:00Z"
+    }
+  ]
+}

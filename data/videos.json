@@ -1,0 +1,26 @@
+{
+  "videos": [
+    {
+      "id": "vid_khmelnytsky-uprising",
+      "title": "The Khmelnytsky Uprising: What They Don't Teach You",
+      "description": "Deep dive into the 1648 Cossack uprising and its long-term consequences",
+      "channel_id": "history-decoded",
+      "pipeline_id": "history-video-full",
+      "status": "in_progress",
+      "current_step_id": "03-review",
+      "steps": {
+        "01-research": { "status": "done", "started_at": "2026-03-18T10:00:00Z", "completed_at": "2026-03-18T10:05:00Z", "output": null, "notes": "" },
+        "02-script": { "status": "done", "started_at": "2026-03-18T10:10:00Z", "completed_at": "2026-03-18T10:22:00Z", "output": null, "notes": "Good first draft" },
+        "03-review": { "status": "in_progress", "started_at": "2026-03-19T08:00:00Z", "completed_at": null, "output": null, "notes": "Reviewing tone" },
+        "04-editing": { "status": "pending", "started_at": null, "completed_at": null, "output": null, "notes": "" },
+        "05-thumbnail": { "status": "pending", "started_at": null, "completed_at": null, "output": null, "notes": "" },
+        "06-upload": { "status": "pending", "started_at": null, "completed_at": null, "output": null, "notes": "" }
+      },
+      "metadata": { "tags": ["khmelnytsky", "cossacks", "1648", "ukraine-history"] },
+      "priority": "high",
+      "due_date": "2026-03-28",
+      "created_at": "2026-03-18T09:00:00Z",
+      "updated_at": "2026-03-19T08:15:00Z"
+    }
+  ]
+}
