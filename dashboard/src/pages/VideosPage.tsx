@@ -5,18 +5,18 @@ import type { Video, Pipeline } from '@/types'
 const videos = videosJson.videos as Video[]
 const pipelines = pipelinesJson.pipelines as Pipeline[]
 
-const statusColor: Record<string, string> = {
-  done: 'bg-emerald-500',
-  in_progress: 'bg-amber-500',
-  pending: 'bg-neutral-700',
-  failed: 'bg-red-500',
+const statusBarColors: Record<string, string> = {
+  done: 'var(--status-done)',
+  in_progress: 'var(--status-progress)',
+  pending: 'var(--status-pending)',
+  failed: 'var(--status-failed)',
 }
 
-const statusText: Record<string, string> = {
-  done: 'text-emerald-400',
-  in_progress: 'text-amber-400',
-  pending: 'text-neutral-500',
-  failed: 'text-red-400',
+const statusBadgeClass: Record<string, string> = {
+  done: 'badge-done',
+  in_progress: 'badge-progress',
+  pending: 'badge-pending',
+  failed: 'badge-failed',
 }
 
 function handleDelete(id: string) {
@@ -25,75 +25,90 @@ function handleDelete(id: string) {
 
 export default function VideosPage() {
   return (
-    <div>
-      <h1 className="text-lg font-semibold mb-6">Videos</h1>
-      <div className="space-y-3">
-        {videos.map(video => {
+    <div className="fade-in">
+      <div className="uppercase-label mb-4">
+        Videos
+        <span className="ml-2 muted">({videos.length})</span>
+      </div>
+      <div className="space-y-3 stagger-children">
+        {videos.map((video, idx) => {
           const pipeline = pipelines.find(p => p.id === video.pipeline_id)
           const stepIds = pipeline ? pipeline.steps.map(s => s.step_id) : Object.keys(video.steps)
 
           return (
-            <div key={video.id} className="border border-neutral-800 p-4">
-              <div className="flex items-start justify-between">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-mono truncate">{video.title}</div>
-                  <div className="text-xs text-neutral-500 mt-0.5">
-                    {video.channel_id} &middot; {video.pipeline_id} &middot;{' '}
-                    <span className={statusText[video.status] || 'text-neutral-500'}>
-                      {video.status}
-                    </span>
-                    {video.priority === 'high' && (
-                      <span className="text-red-400 ml-1">! high</span>
-                    )}
-                  </div>
-                  <div className="text-xs text-neutral-600 mt-0.5">{video.description}</div>
+            <div key={video.id} className="wf scanner">
+              <div className="wf-header">
+                <div className="flex items-center gap-2">
+                  <span style={{ color: 'var(--text-muted)' }}>{String(idx + 1).padStart(2, '0')}</span>
+                  <span style={{ color: 'var(--text-high)' }} className="truncate max-w-[400px]">{video.title}</span>
+                  <span className={`tag ${statusBadgeClass[video.status] || ''}`}>{video.status.replace('_', ' ')}</span>
+                  {video.priority === 'high' && (
+                    <span className="tag badge-high">! HIGH</span>
+                  )}
                 </div>
                 <button
                   onClick={() => handleDelete(video.id)}
-                  className="text-neutral-600 hover:text-red-500 text-xs ml-3"
+                  className="btn btn-danger"
                   title="Delete video"
                 >
-                  ×
+                  DEL
                 </button>
               </div>
+              <div className="wf-body">
+                <div className="text-[11px] mb-1" style={{ color: 'var(--text-dim)' }}>
+                  {video.channel_id}
+                  <span className="mx-2" style={{ color: 'var(--text-muted)' }}>|</span>
+                  {video.pipeline_id}
+                </div>
+                <div className="text-[11px] mb-3" style={{ color: 'var(--text-dim)' }}>{video.description}</div>
 
-              <div className="mt-3">
-                <div className="text-[10px] text-neutral-500 mb-1 uppercase tracking-wide">Pipeline Progress</div>
-                <div className="flex gap-0.5">
-                  {stepIds.map(sid => {
-                    const stepProgress = video.steps[sid]
-                    const st = stepProgress?.status || 'pending'
-                    const isActive = sid === video.current_step_id
-                    return (
-                      <div
-                        key={sid}
-                        className="flex-1 group relative"
-                        title={`${sid}: ${st}`}
-                      >
+                {/* Progress Bar */}
+                <div className="mb-2">
+                  <div className="uppercase-label mb-1">Pipeline Progress</div>
+                  <div className="flex gap-[2px]">
+                    {stepIds.map(sid => {
+                      const stepProgress = video.steps[sid]
+                      const st = stepProgress?.status || 'pending'
+                      const isActive = sid === video.current_step_id
+                      return (
                         <div
-                          className={`h-1.5 ${statusColor[st] || 'bg-neutral-700'} ${
-                            isActive ? 'ring-1 ring-amber-400' : ''
-                          }`}
+                          key={sid}
+                          className={`progress-segment ${isActive ? 'active' : ''}`}
+                          style={{ background: statusBarColors[st] || 'var(--status-pending)' }}
+                          title={`${sid}: ${st}`}
                         />
-                        <div className="text-[9px] font-mono text-neutral-600 mt-0.5 truncate">
+                      )
+                    })}
+                  </div>
+                  <div className="flex gap-[2px] mt-0.5">
+                    {stepIds.map(sid => {
+                      const isActive = sid === video.current_step_id
+                      return (
+                        <div
+                          key={sid}
+                          className="flex-1 text-[8px] truncate text-center"
+                          style={{ color: isActive ? 'var(--text-high)' : 'var(--text-muted)' }}
+                        >
                           {sid}
                         </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex gap-1 mt-2">
-                {video.metadata.tags.map(t => (
-                  <span key={t} className="text-[10px] px-1.5 py-0.5 border border-neutral-700 text-neutral-500">
-                    {t}
-                  </span>
-                ))}
-              </div>
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1 mb-2">
+                  {video.metadata.tags.map(t => (
+                    <span key={t} className="tag">{t}</span>
+                  ))}
+                </div>
 
-              <div className="text-[10px] text-neutral-600 font-mono mt-2">
-                Due: {video.due_date} &middot; Created: {video.created_at.split('T')[0]}
+                {/* Meta */}
+                <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  DUE: {video.due_date}
+                  <span className="mx-2">|</span>
+                  CREATED: {video.created_at.split('T')[0]}
+                </div>
               </div>
             </div>
           )

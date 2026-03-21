@@ -1,10 +1,13 @@
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
-import { useState } from 'react'
 import DashboardPage from '@/pages/DashboardPage'
 import ChannelsPage from '@/pages/ChannelsPage'
 import SkillsPage from '@/pages/SkillsPage'
 import PipelinesPage from '@/pages/PipelinesPage'
 import VideosPage from '@/pages/VideosPage'
+import channelsJson from '@data/channels.json'
+import skillsJson from '@data/skills.json'
+import pipelinesJson from '@data/pipelines.json'
+import videosJson from '@data/videos.json'
 
 const navItems = [
   { to: '/', label: 'Dashboard' },
@@ -15,69 +18,67 @@ const navItems = [
 ]
 
 function App() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-neutral-950 text-neutral-100 flex">
-        {/* Mobile toggle */}
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="fixed top-3 left-3 z-50 md:hidden text-neutral-400 hover:text-neutral-100 text-sm border border-neutral-800 px-2 py-1 bg-neutral-950"
-        >
-          {sidebarOpen ? '×' : '='}
-        </button>
-
-        {/* Sidebar */}
-        <aside
-          className={`fixed inset-y-0 left-0 z-40 w-44 border-r border-neutral-800 bg-neutral-950 flex flex-col transition-transform md:translate-x-0 ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
-        >
-          <div className="px-4 py-4 border-b border-neutral-800">
-            <span className="text-xs font-bold tracking-widest uppercase text-neutral-500">
-              Pipeline
-            </span>
+      <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg)', color: 'var(--text-primary)' }}>
+        {/* Header */}
+        <header style={{ background: 'var(--bg-header)', borderBottom: '1px solid var(--border)' }} className="px-4 py-2">
+          <div className="max-w-[1100px] mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <span className="text-xs font-bold tracking-[4px] uppercase" style={{ color: 'var(--text-high)' }}>
+                PIPELINE
+              </span>
+              <span className="text-[10px] tracking-[2px] uppercase" style={{ color: 'var(--text-muted)' }}>
+                SYS CORTEX
+              </span>
+            </div>
+            <div className="flex items-center gap-4 text-[10px] tracking-[1px]" style={{ color: 'var(--text-dim)' }}>
+              <span>CH:{channelsJson.channels.length}</span>
+              <span>SK:{skillsJson.skills.length}</span>
+              <span>PL:{pipelinesJson.pipelines.length}</span>
+              <span>VD:{videosJson.videos.length}</span>
+              <span className="dot-pulse inline-block w-1.5 h-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+            </div>
           </div>
-          <nav className="flex-1 py-3">
+        </header>
+
+        {/* Navigation - horizontal, centered, scrollable */}
+        <nav style={{ borderBottom: '1px solid var(--border)' }} className="overflow-x-auto">
+          <div className="max-w-[1100px] mx-auto flex items-center justify-center gap-0">
             {navItems.map(item => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
-                onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `block px-4 py-1.5 text-sm ${
-                    isActive
-                      ? 'text-neutral-100 bg-neutral-900'
-                      : 'text-neutral-500 hover:text-neutral-300'
-                  }`
+                  `nav-link ${isActive ? 'nav-link-active' : ''}`
                 }
               >
                 {item.label}
               </NavLink>
             ))}
-          </nav>
-        </aside>
-
-        {/* Overlay for mobile */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-30 bg-black/50 md:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
+          </div>
+        </nav>
 
         {/* Main content */}
-        <main className="flex-1 md:ml-44 p-6 pt-12 md:pt-6 min-w-0">
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/channels" element={<ChannelsPage />} />
-            <Route path="/skills" element={<SkillsPage />} />
-            <Route path="/pipelines" element={<PipelinesPage />} />
-            <Route path="/videos" element={<VideosPage />} />
-          </Routes>
+        <main className="flex-1 py-6 px-4">
+          <div className="max-w-[1100px] mx-auto">
+            <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/channels" element={<ChannelsPage />} />
+              <Route path="/skills" element={<SkillsPage />} />
+              <Route path="/pipelines" element={<PipelinesPage />} />
+              <Route path="/videos" element={<VideosPage />} />
+            </Routes>
+          </div>
         </main>
+
+        {/* Footer */}
+        <footer className="px-4 py-2 text-right" style={{ borderTop: '1px solid var(--border)' }}>
+          <div className="max-w-[1100px] mx-auto text-[9px] tracking-[2px] uppercase" style={{ color: 'var(--text-muted)' }}>
+            SYS CORTEX v1.0 // PIPELINE MANAGER
+          </div>
+        </footer>
       </div>
     </BrowserRouter>
   )

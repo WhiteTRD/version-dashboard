@@ -18,60 +18,61 @@ export default function SkillsPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-lg font-semibold mb-4">Skills</h1>
+    <div className="fade-in">
+      <div className="uppercase-label mb-4">
+        Skills
+        <span className="ml-2 muted">({filtered.length})</span>
+      </div>
 
+      {/* Tag Filters */}
       <div className="flex flex-wrap gap-1 mb-6">
         <button
           onClick={() => setActiveTag(null)}
-          className={`text-xs px-2 py-0.5 border ${
-            activeTag === null
-              ? 'border-emerald-500 text-emerald-400'
-              : 'border-neutral-700 text-neutral-500 hover:text-neutral-300'
-          }`}
+          className={`btn ${activeTag === null ? 'btn-active' : ''}`}
         >
-          all
+          ALL
         </button>
         {allTags.map(tag => (
           <button
             key={tag}
             onClick={() => setActiveTag(tag === activeTag ? null : tag)}
-            className={`text-xs px-2 py-0.5 border ${
-              activeTag === tag
-                ? 'border-emerald-500 text-emerald-400'
-                : 'border-neutral-700 text-neutral-500 hover:text-neutral-300'
-            }`}
+            className={`btn ${activeTag === tag ? 'btn-active' : ''}`}
           >
             {tag}
           </button>
         ))}
       </div>
 
-      <div className="space-y-2">
-        {filtered.map(skill => (
-          <div key={skill.id} className="border border-neutral-800 p-3">
-            <div className="flex items-start justify-between">
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-mono">{skill.name}</div>
-                <div className="text-xs text-neutral-500 mt-1">{skill.description}</div>
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {skill.tags.map(t => (
-                    <span key={t} className="text-[10px] px-1.5 py-0.5 border border-neutral-700 text-neutral-400">
-                      {t}
-                    </span>
-                  ))}
-                </div>
-                <div className="text-[10px] text-neutral-600 font-mono mt-2">
-                  v{skill.version} &middot; in: {Object.keys(skill.input_schema).join(', ')} &middot; out: {Object.keys(skill.output_schema).join(', ')}
-                </div>
+      {/* Skills List */}
+      <div className="space-y-2 stagger-children">
+        {filtered.map((skill, i) => (
+          <div key={skill.id} className="wf">
+            <div className="wf-header">
+              <div className="flex items-center gap-2">
+                <span style={{ color: 'var(--text-muted)' }}>{String(i + 1).padStart(2, '0')}</span>
+                <span style={{ color: 'var(--text-high)' }}>{skill.name}</span>
+                <span className="tag" style={{ marginLeft: '6px' }}>v{skill.version}</span>
               </div>
               <button
                 onClick={() => handleDelete(skill.id)}
-                className="text-neutral-600 hover:text-red-500 text-xs ml-3"
+                className="btn btn-danger"
                 title="Delete skill"
               >
-                ×
+                DEL
               </button>
+            </div>
+            <div className="wf-body">
+              <div className="text-[11px] mb-2" style={{ color: 'var(--text-dim)' }}>{skill.description}</div>
+              <div className="flex flex-wrap gap-1 mb-2">
+                {skill.tags.map(t => (
+                  <span key={t} className="tag">{t}</span>
+                ))}
+              </div>
+              <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                IN: {Object.keys(skill.input_schema).join(', ')}
+                <span className="mx-2">|</span>
+                OUT: {Object.keys(skill.output_schema).join(', ')}
+              </div>
             </div>
           </div>
         ))}

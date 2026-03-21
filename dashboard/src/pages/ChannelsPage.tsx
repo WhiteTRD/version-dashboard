@@ -16,53 +16,77 @@ export default function ChannelsPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-lg font-semibold mb-6">Channels</h1>
-      <div className="space-y-2">
-        {channels.map(ch => {
+    <div className="fade-in">
+      <div className="uppercase-label mb-4">
+        Channels
+        <span className="ml-2 muted">({channels.length})</span>
+      </div>
+      <div className="space-y-2 stagger-children">
+        {channels.map((ch, i) => {
           const chPipelines = pipelines.filter(p => ch.pipeline_ids.includes(p.id))
           const chVideos = videos.filter(v => v.channel_id === ch.id)
           const expanded = expandedId === ch.id
 
           return (
-            <div key={ch.id} className="border border-neutral-800">
-              <div
-                className="p-3 flex items-center justify-between cursor-pointer hover:bg-neutral-900"
-                onClick={() => setExpandedId(expanded ? null : ch.id)}
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-mono truncate">{ch.name}</div>
-                  <div className="text-xs text-neutral-500 mt-0.5">
-                    {ch.niche} &middot; {ch.language} &middot; {chPipelines.length} pipeline(s) &middot; {chVideos.length} video(s)
-                  </div>
+            <div key={ch.id} className="wf scanner">
+              <div className="wf-header">
+                <div className="flex items-center gap-2">
+                  <span style={{ color: 'var(--text-muted)' }}>{String(i + 1).padStart(2, '0')}</span>
+                  <span style={{ color: 'var(--text-high)' }}>{ch.name}</span>
                 </div>
-                <div className="flex items-center gap-3 ml-3">
-                  <span className="text-neutral-600 text-xs">{expanded ? '−' : '+'}</span>
+                <div className="flex items-center gap-3">
+                  <span>{chPipelines.length} PL</span>
+                  <span>{chVideos.length} VD</span>
                   <button
-                    onClick={e => { e.stopPropagation(); handleDelete(ch.id) }}
-                    className="text-neutral-600 hover:text-red-500 text-xs"
+                    onClick={(e) => { e.stopPropagation(); handleDelete(ch.id) }}
+                    className="btn-danger btn"
                     title="Delete channel"
                   >
-                    ×
+                    DEL
                   </button>
                 </div>
               </div>
+              <div
+                className="quick-item"
+                onClick={() => setExpandedId(expanded ? null : ch.id)}
+              >
+                <span className="quick-item-index">{expanded ? '-' : '+'}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
+                    {ch.niche}
+                    <span className="mx-2" style={{ color: 'var(--text-muted)' }}>|</span>
+                    {ch.language}
+                    <span className="mx-2" style={{ color: 'var(--text-muted)' }}>|</span>
+                    <span style={{ color: 'var(--text-dim)' }}>{ch.youtube_handle}</span>
+                  </div>
+                </div>
+              </div>
               {expanded && (
-                <div className="border-t border-neutral-800 p-3 text-xs text-neutral-400 space-y-2">
-                  <p>{ch.description}</p>
-                  <div className="font-mono">
-                    <span className="text-neutral-500">Handle:</span> {ch.youtube_handle}
-                  </div>
-                  <div className="font-mono">
-                    <span className="text-neutral-500">Tags:</span> {ch.settings.default_tags.join(', ')}
-                  </div>
-                  <div className="font-mono">
-                    <span className="text-neutral-500">Target duration:</span> {ch.settings.target_duration_minutes}min
-                  </div>
-                  <div className="flex gap-1 mt-1">
-                    {ch.settings.brand_colors.map(c => (
-                      <span key={c} className="w-4 h-4 inline-block border border-neutral-700" style={{ backgroundColor: c }} />
-                    ))}
+                <div className="wf-body" style={{ borderTop: '1px solid var(--border)' }}>
+                  <div className="text-[11px] mb-2" style={{ color: 'var(--text-dim)' }}>{ch.description}</div>
+                  <div className="space-y-1 text-[11px]">
+                    <div>
+                      <span className="muted">Handle:</span>{' '}
+                      <span style={{ color: 'var(--text-primary)' }}>{ch.youtube_handle}</span>
+                    </div>
+                    <div>
+                      <span className="muted">Tags:</span>{' '}
+                      <span style={{ color: 'var(--text-primary)' }}>{ch.settings.default_tags.join(', ')}</span>
+                    </div>
+                    <div>
+                      <span className="muted">Target Duration:</span>{' '}
+                      <span style={{ color: 'var(--text-primary)' }}>{ch.settings.target_duration_minutes}min</span>
+                    </div>
+                    <div className="flex items-center gap-1 mt-2">
+                      <span className="muted">Colors:</span>
+                      {ch.settings.brand_colors.map(c => (
+                        <span
+                          key={c}
+                          className="inline-block w-3 h-3"
+                          style={{ backgroundColor: c, border: '1px solid var(--border)' }}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

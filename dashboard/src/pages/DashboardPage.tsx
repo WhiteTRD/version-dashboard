@@ -9,15 +9,6 @@ const skills = skillsJson.skills as unknown as Skill[]
 const pipelines = pipelinesJson.pipelines as Pipeline[]
 const videos = videosJson.videos as Video[]
 
-function StatCard({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="border border-neutral-800 p-4">
-      <div className="text-2xl font-mono text-neutral-100">{value}</div>
-      <div className="text-xs text-neutral-500 mt-1 uppercase tracking-wide">{label}</div>
-    </div>
-  )
-}
-
 export default function DashboardPage() {
   const inProgress = videos.filter(v => v.status === 'in_progress')
   const stuck = videos.filter(v => {
@@ -29,38 +20,60 @@ export default function DashboardPage() {
     return now - started > 48 * 60 * 60 * 1000
   })
 
-  return (
-    <div>
-      <h1 className="text-lg font-semibold mb-6">Dashboard</h1>
+  const stats = [
+    { label: 'CHANNELS', value: channels.length },
+    { label: 'SKILLS', value: skills.length },
+    { label: 'PIPELINES', value: pipelines.length },
+    { label: 'VIDEOS', value: videos.length },
+  ]
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-neutral-800">
-        <StatCard label="Channels" value={channels.length} />
-        <StatCard label="Skills" value={skills.length} />
-        <StatCard label="Pipelines" value={pipelines.length} />
-        <StatCard label="Videos" value={videos.length} />
+  return (
+    <div className="fade-in">
+      {/* Stats Row */}
+      <div className="flex gap-px mb-8" style={{ background: 'var(--border)' }}>
+        {stats.map(s => (
+          <div
+            key={s.label}
+            className="flex-1 p-4 text-center"
+            style={{ background: 'var(--bg-widget)' }}
+          >
+            <div className="text-xl" style={{ color: 'var(--text-high)' }}>{s.value}</div>
+            <div className="uppercase-label mt-1">{s.label}</div>
+          </div>
+        ))}
       </div>
 
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide mb-3">
+      {/* In Progress */}
+      <section className="mb-8">
+        <div className="uppercase-label mb-3">
           In Progress
-        </h2>
+          <span className="ml-2" style={{ color: 'var(--text-muted)' }}>({inProgress.length})</span>
+        </div>
         {inProgress.length === 0 ? (
-          <p className="text-neutral-500 text-sm">No videos in progress.</p>
+          <div className="dim text-[11px]">No videos in progress.</div>
         ) : (
-          <div className="space-y-2">
-            {inProgress.map(v => {
+          <div className="space-y-2 stagger-children">
+            {inProgress.map((v, i) => {
               const totalSteps = Object.keys(v.steps).length
               const doneSteps = Object.values(v.steps).filter(s => s.status === 'done').length
               return (
-                <div key={v.id} className="border border-neutral-800 p-3 flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-mono">{v.title}</div>
-                    <div className="text-xs text-neutral-500 mt-0.5">
-                      Step: {v.current_step_id} &middot; Priority: {v.priority}
+                <div key={v.id} className="wf scanner">
+                  <div className="quick-item">
+                    <span className="quick-item-index">{String(i + 1).padStart(2, '0')}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12px] truncate" style={{ color: 'var(--text-high)' }}>{v.title}</div>
+                      <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-dim)' }}>
+                        Step: {v.current_step_id}
+                        <span className="mx-2">|</span>
+                        Priority: {v.priority}
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-xs font-mono text-neutral-400">
-                    {doneSteps}/{totalSteps}
+                    <div className="flex items-center gap-2">
+                      <span className="blink inline-block w-1.5 h-1.5 rounded-full" style={{ background: 'var(--status-progress)' }} />
+                      <span className="text-[11px]" style={{ color: 'var(--text-dim)' }}>
+                        {doneSteps}/{totalSteps}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )
@@ -69,19 +82,29 @@ export default function DashboardPage() {
         )}
       </section>
 
-      <section className="mt-8">
-        <h2 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide mb-3">
+      {/* Stuck Videos */}
+      <section>
+        <div className="uppercase-label mb-3">
           Stuck Videos (48h+)
-        </h2>
+          <span className="ml-2" style={{ color: 'var(--status-failed)' }}>({stuck.length})</span>
+        </div>
         {stuck.length === 0 ? (
-          <p className="text-neutral-500 text-sm">No stuck videos.</p>
+          <div className="dim text-[11px]">No stuck videos.</div>
         ) : (
-          <div className="space-y-2">
-            {stuck.map(v => (
-              <div key={v.id} className="border border-red-900 p-3">
-                <div className="text-sm font-mono">{v.title}</div>
-                <div className="text-xs text-red-400 mt-0.5">
-                  Stuck at: {v.current_step_id}
+          <div className="space-y-2 stagger-children">
+            {stuck.map((v, i) => (
+              <div key={v.id} className="wf wf-danger">
+                <div className="quick-item">
+                  <span className="quick-item-index" style={{ color: 'var(--status-failed)' }}>
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12px] truncate" style={{ color: 'var(--text-high)' }}>{v.title}</div>
+                    <div className="text-[10px] mt-0.5" style={{ color: 'var(--status-failed)' }}>
+                      Stuck at: {v.current_step_id}
+                    </div>
+                  </div>
+                  <span className="tag badge-failed">STUCK</span>
                 </div>
               </div>
             ))}
