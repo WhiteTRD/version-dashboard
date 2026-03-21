@@ -57,7 +57,7 @@ export default function DashboardPage() {
               const totalSteps = Object.keys(v.steps).length
               const doneSteps = Object.values(v.steps).filter(s => s.status === 'done').length
               return (
-                <div key={v.id} className="wf scanner">
+                <div key={v.id} className="wf">
                   <div className="quick-item">
                     <span className="quick-item-index">{String(i + 1).padStart(2, '0')}</span>
                     <div className="flex-1 min-w-0">

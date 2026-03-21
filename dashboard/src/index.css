@@ -96,24 +96,6 @@ body::before {
   font-size: 12px;
 }
 
-/* ── Scanner Animation (KEY visual) ── */
-.scanner::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  opacity: 0.4;
-  animation: scanner-move 4.5s linear infinite;
-  pointer-events: none;
-  z-index: 2;
-}
-
-@keyframes scanner-move {
-  0% { top: 0; }
-  100% { top: 100%; }
-}
 
 /* ── Fade In ── */
 .fade-in {

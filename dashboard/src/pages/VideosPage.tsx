@@ -36,7 +36,7 @@ export default function VideosPage() {
           const stepIds = pipeline ? pipeline.steps.map(s => s.step_id) : Object.keys(video.steps)
 
           return (
-            <div key={video.id} className="wf scanner">
+            <div key={video.id} className="wf">
               <div className="wf-header">
                 <div className="flex items-center gap-2">
                   <span style={{ color: 'var(--text-muted)' }}>{String(idx + 1).padStart(2, '0')}</span>

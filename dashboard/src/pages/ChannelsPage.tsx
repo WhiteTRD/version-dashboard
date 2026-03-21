@@ -28,7 +28,7 @@ export default function ChannelsPage() {
           const expanded = expandedId === ch.id
 
           return (
-            <div key={ch.id} className="wf scanner">
+            <div key={ch.id} className="wf">
               <div className="wf-header">
                 <div className="flex items-center gap-2">
                   <span style={{ color: 'var(--text-muted)' }}>{String(i + 1).padStart(2, '0')}</span>

@@ -22,7 +22,7 @@ export default function PipelinesPage() {
       </div>
       <div className="space-y-4 stagger-children">
         {pipelines.map((pipeline, idx) => (
-          <div key={pipeline.id} className="wf scanner">
+          <div key={pipeline.id} className="wf">
             <div className="wf-header">
               <div className="flex items-center gap-2">
                 <span style={{ color: 'var(--text-muted)' }}>{String(idx + 1).padStart(2, '0')}</span>
