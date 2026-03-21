@@ -4,12 +4,12 @@
       "id": "the-grand-archive",
       "name": "The Grand Archive",
       "description": "Aviation history, engineering, and iconic aircraft stories",
-      "youtube_url": "https://youtube.com/@the-grand-archive",
-      "youtube_handle": "@the-grand-archive",
+      "youtube_url": "https://youtube.com/@Grand_Archive",
+      "youtube_handle": "@Grand_Archive",
       "language": "en",
       "niche": "aviation",
-      "pipeline_ids": ["history-video-full", "grand-archive-prepare"],
-      "default_pipeline_id": "grand-archive-prepare",
+      "pipeline_ids": [],
+      "default_pipeline_id": null,
       "settings": {
         "default_language": "en",
         "default_tags": ["aviation", "history", "aircraft", "engineering"],
@@ -17,7 +17,7 @@
         "target_duration_minutes": 15
       },
       "created_at": "2026-03-21T15:00:00Z",
-      "updated_at": "2026-03-21T15:00:00Z"
+      "updated_at": "2026-03-21T18:00:00Z"
     }
   ]
 }
