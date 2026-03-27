@@ -119,6 +119,10 @@ export function TradesTable({ trades }: TradesTableProps) {
     }));
   };
 
+  const openArtifactForTrade = (tradeId: number) => {
+    setActiveTradeId(tradeId);
+  };
+
   return (
     <>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -142,7 +146,7 @@ export function TradesTable({ trades }: TradesTableProps) {
                       <button
                         type="button"
                         onClick={() => handleSort(column)}
-                        className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition hover:text-slate-950"
+                        className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-1"
                       >
                         <span>{column}</span>
                         <span aria-hidden="true" className="text-[10px] leading-none">
@@ -160,20 +164,34 @@ export function TradesTable({ trades }: TradesTableProps) {
               {trades.length === 0 ? (
                 <tr>
                   <td colSpan={columns.length} className="px-4 py-10 text-sm text-slate-500">
-                    No trades yet.
+                    No trades yet. Use + New Trade to add your first journal entry.
                   </td>
                 </tr>
               ) : (
                 sortedTrades.map((trade) => (
-                  <tr key={trade.id} className="border-b border-slate-100 transition hover:bg-slate-50">
+                  <tr
+                    key={trade.id}
+                    tabIndex={0}
+                    className="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50 focus-visible:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-300"
+                    onClick={() => openArtifactForTrade(trade.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        openArtifactForTrade(trade.id);
+                      }
+                    }}
+                  >
                     <td className="px-4 py-4 text-sm font-medium text-slate-950">
                       <div className="flex flex-col items-start gap-1">
                         <span>{trade.id}</span>
                         <button
                           type="button"
-                          onClick={() => setActiveTradeId(trade.id)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openArtifactForTrade(trade.id);
+                          }}
                           aria-label={`Open artifact for trade ${trade.id}`}
-                          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
+                          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-1"
                         >
                           Artifact
                         </button>

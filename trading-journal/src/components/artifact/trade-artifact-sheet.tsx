@@ -271,7 +271,7 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white px-6 py-4">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Trade artifact</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Trade Artifact</p>
               <h2 id="trade-artifact-sheet-title" className="text-2xl font-semibold tracking-tight text-slate-950">
                 {trade.pair}
               </h2>
