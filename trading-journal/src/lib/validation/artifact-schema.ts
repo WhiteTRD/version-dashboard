@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const ARTIFACT_SAVE_ERROR_MESSAGE = 'Unable to save trade artifact. Please review block content.';
-export const ARTIFACT_UPLOAD_ERROR_MESSAGE = 'Unable to process selected images. Use screenshots under 3MB each.';
+export const ARTIFACT_UPLOAD_ERROR_MESSAGE =
+  'Unable to process selected images. Use files up to 3MB each and 8MB total per upload.';
 
 const checklistItemSchema = z.object({
   id: z.string().trim().min(1),

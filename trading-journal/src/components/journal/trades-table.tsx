@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { saveArtifact } from '@/app/actions/save-artifact';
-import { TradeArtifactSheet } from '@/components/artifact/trade-artifact-sheet';
 import type { JournalTrade } from '@/components/journal/journal-page';
 import type { ArtifactBlock } from '@/lib/validation/artifact-schema';
 
@@ -33,6 +32,11 @@ const columnSortMap: Record<string, SortKey | null> = {
   'Profit, %': 'profitPercent',
   Mistakes: 'mistakes',
 };
+
+const LazyTradeArtifactSheet = lazy(async () => {
+  const module = await import('@/components/artifact/trade-artifact-sheet');
+  return { default: module.TradeArtifactSheet };
+});
 
 function compareValues(a: JournalTrade, b: JournalTrade, key: SortKey) {
   if (key === 'id') {
@@ -195,22 +199,24 @@ export function TradesTable({ trades }: TradesTableProps) {
         </div>
       </div>
       {activeTrade ? (
-        <TradeArtifactSheet
-          open
-          trade={{
-            id: activeTrade.id,
-            pair: activeTrade.pair,
-            profitPercent: activeTrade.profitPercent,
-            dateTime: activeTrade.dateTimeIso,
-          }}
-          blocks={activeBlocks}
-          onOpenChange={(next) => {
-            if (!next) {
-              setActiveTradeId(null);
-            }
-          }}
-          onSave={(blocks) => handleSaveArtifact(activeTrade.id, blocks)}
-        />
+        <Suspense fallback={null}>
+          <LazyTradeArtifactSheet
+            open
+            trade={{
+              id: activeTrade.id,
+              pair: activeTrade.pair,
+              profitPercent: activeTrade.profitPercent,
+              dateTime: activeTrade.dateTimeIso,
+            }}
+            blocks={activeBlocks}
+            onOpenChange={(next) => {
+              if (!next) {
+                setActiveTradeId(null);
+              }
+            }}
+            onSave={(blocks) => handleSaveArtifact(activeTrade.id, blocks)}
+          />
+        </Suspense>
       ) : null}
     </>
   );

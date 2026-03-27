@@ -42,7 +42,7 @@ test('opens artifact overlay from a trade row and saves through server action', 
   );
 
   await user.click(screen.getByRole('button', { name: /open artifact for trade 115/i }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
   expect(screen.getByText('HTF')).toBeInTheDocument();
 

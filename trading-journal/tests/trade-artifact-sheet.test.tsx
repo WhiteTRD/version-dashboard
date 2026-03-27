@@ -101,3 +101,60 @@ test('supports escape close with focus management and focus trap', async () => {
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(openButton).toHaveFocus();
 });
+
+test('shows upload error for files larger than per-file limit', async () => {
+  const user = userEvent.setup();
+  const { container } = render(
+    <TradeArtifactSheet
+      open
+      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
+      blocks={[]}
+    />,
+  );
+
+  const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+  const oversized = new File([new Uint8Array(3 * 1024 * 1024 + 1)], 'too-big.png', { type: 'image/png' });
+
+  await user.upload(fileInput, oversized);
+
+  expect(screen.getByText(/3MB/i)).toBeInTheDocument();
+  expect(screen.getByText(/8MB/i)).toBeInTheDocument();
+});
+
+test('shows upload error when FileReader fails', async () => {
+  const user = userEvent.setup();
+  const OriginalFileReader = globalThis.FileReader;
+
+  class FailingFileReader {
+    result: string | ArrayBuffer | null = null;
+    error: Error | null = new Error('reader failed');
+    onload: ((this: FileReader, event: ProgressEvent<FileReader>) => void) | null = null;
+    onerror: ((this: FileReader, event: ProgressEvent<FileReader>) => void) | null = null;
+
+    readAsDataURL() {
+      this.onerror?.call(this as unknown as FileReader, new ProgressEvent('error') as unknown as ProgressEvent<FileReader>);
+    }
+  }
+
+  vi.stubGlobal('FileReader', FailingFileReader as unknown as typeof FileReader);
+
+  try {
+    const { container } = render(
+      <TradeArtifactSheet
+        open
+        trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
+        blocks={[]}
+      />,
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const valid = new File([new Uint8Array(128)], 'ok.png', { type: 'image/png' });
+
+    await user.upload(fileInput, valid);
+
+    expect(screen.getByText(/3MB/i)).toBeInTheDocument();
+    expect(screen.getByText(/8MB/i)).toBeInTheDocument();
+  } finally {
+    vi.stubGlobal('FileReader', OriginalFileReader);
+  }
+});
