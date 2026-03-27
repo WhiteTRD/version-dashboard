@@ -3,12 +3,12 @@ type SetupCardProps = {
     id: string;
     name: string;
     description?: string | null;
+    coverImage?: string | null;
     tradeCount?: number;
     winRate?: number;
     avgRR?: number;
     netProfitPercent?: number;
     followPlanRate?: number;
-    isFallback?: boolean;
   };
 };
 
@@ -20,7 +20,7 @@ export function SetupCard({ setup }: SetupCardProps) {
   const avgRR = setup.avgRR ?? 0;
   const netProfitPercent = setup.netProfitPercent ?? 0;
   const followPlanRate = setup.followPlanRate ?? 0;
-  const isFallback = setup.isFallback ?? false;
+  const hasCoverImage = Boolean(setup.coverImage);
   const previewLabel = setup.name
     .split(/\s+/)
     .filter(Boolean)
@@ -29,17 +29,12 @@ export function SetupCard({ setup }: SetupCardProps) {
     .join('');
 
   return (
-    <article
-      className={`rounded-2xl border bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow ${
-        isFallback ? 'border-slate-200 opacity-80' : 'border-slate-300'
-      }`}
-    >
+    <article className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow">
       <div
-        className={`flex h-24 items-end justify-between rounded-xl p-3 ${
-          isFallback
-            ? 'bg-gradient-to-br from-slate-100 via-slate-100 to-slate-200 text-slate-500'
-            : 'bg-gradient-to-br from-cyan-100 via-sky-100 to-indigo-100 text-slate-700'
+        className={`flex h-24 items-end justify-between rounded-xl p-3 text-slate-700 ${
+          hasCoverImage ? 'bg-cover bg-center' : 'bg-gradient-to-br from-cyan-100 via-sky-100 to-indigo-100'
         }`}
+        style={setup.coverImage ? { backgroundImage: `url(${setup.coverImage})` } : undefined}
       >
         <span className="text-xs font-semibold uppercase tracking-[0.22em]">Preview</span>
         <span className="text-lg font-semibold tracking-tight">{previewLabel || 'S'}</span>

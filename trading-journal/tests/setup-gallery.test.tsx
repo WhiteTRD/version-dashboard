@@ -25,8 +25,14 @@ test('switches from setups gallery to stats table', () => {
     />,
   );
 
+  expect(screen.queryByRole('tab', { name: 'Stats' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Setups' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Stats' })).toBeInTheDocument();
   expect(screen.getByText('+ New setup')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: 'Stats' }));
-  expect(screen.getByRole('table', { name: 'Setup stats table' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
+  const table = screen.getByRole('table', { name: 'Setup stats table' });
+  expect(table).toBeInTheDocument();
+  expect(table).toHaveClass('min-w-[900px]');
+  expect(table.parentElement).toHaveClass('overflow-x-auto');
   expect(screen.queryByText('+ New setup')).not.toBeInTheDocument();
 });

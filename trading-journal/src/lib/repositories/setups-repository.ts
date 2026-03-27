@@ -24,7 +24,6 @@ export type SetupSummary = {
   avgRR: number;
   netProfitPercent: number;
   followPlanRate: number;
-  isFallback: boolean;
 };
 
 const round = (value: number, fractionDigits = 1) => Number(value.toFixed(fractionDigits));
@@ -76,7 +75,6 @@ export async function listSetupSummaries(): Promise<SetupSummary[]> {
     description: setup.description,
     coverImage: setup.coverImage,
     ...summarizeSetupTrades(setup.trades),
-    isFallback: false,
   }));
 
   return summaries;

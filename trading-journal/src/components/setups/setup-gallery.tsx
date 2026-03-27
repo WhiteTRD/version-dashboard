@@ -8,12 +8,12 @@ export type SetupGalleryItem = {
   id: string;
   name: string;
   description?: string | null;
+  coverImage?: string | null;
   tradeCount?: number;
   winRate?: number;
   avgRR?: number;
   netProfitPercent?: number;
   followPlanRate?: number;
-  isFallback?: boolean;
 };
 
 type SetupGalleryProps = {
@@ -25,11 +25,10 @@ export function SetupGallery({ setups }: SetupGalleryProps) {
 
   return (
     <section className="space-y-5">
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Setups workspace mode">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="Setups workspace mode">
         <button
           type="button"
-          role="tab"
-          aria-selected={mode === 'setups'}
+          aria-pressed={mode === 'setups'}
           className={`rounded-lg px-4 py-2 text-sm font-medium ${
             mode === 'setups' ? 'bg-slate-900 text-white' : 'text-slate-600'
           }`}
@@ -39,8 +38,7 @@ export function SetupGallery({ setups }: SetupGalleryProps) {
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={mode === 'stats'}
+          aria-pressed={mode === 'stats'}
           className={`rounded-lg px-4 py-2 text-sm font-medium ${
             mode === 'stats' ? 'bg-slate-900 text-white' : 'text-slate-600'
           }`}
