@@ -55,30 +55,19 @@ const summarizeSetupTrades = (trades: SetupTradeMetrics[]) => {
 };
 
 export async function listSetupSummaries(): Promise<SetupSummary[]> {
-  const [setups, unassignedTrades] = await Promise.all([
-    db.setup.findMany({
-      orderBy: { name: 'asc' },
-      include: {
-        trades: {
-          select: {
-            rrRatio: true,
-            profitPercent: true,
-            followPlan: true,
-            isWin: true,
-          },
+  const setups = await db.setup.findMany({
+    orderBy: { name: 'asc' },
+    include: {
+      trades: {
+        select: {
+          rrRatio: true,
+          profitPercent: true,
+          followPlan: true,
+          isWin: true,
         },
       },
-    }),
-    db.trade.findMany({
-      where: { setupId: null },
-      select: {
-        rrRatio: true,
-        profitPercent: true,
-        followPlan: true,
-        isWin: true,
-      },
-    }),
-  ]);
+    },
+  });
 
   const summaries: SetupSummary[] = setups.map((setup) => ({
     id: String(setup.id),
@@ -89,18 +78,6 @@ export async function listSetupSummaries(): Promise<SetupSummary[]> {
     ...summarizeSetupTrades(setup.trades),
     isFallback: false,
   }));
-
-  if (unassignedTrades.length > 0) {
-    summaries.push({
-      id: 'none',
-      setupId: null,
-      name: 'None',
-      description: 'Trades without an assigned setup.',
-      coverImage: null,
-      ...summarizeSetupTrades(unassignedTrades),
-      isFallback: true,
-    });
-  }
 
   return summaries;
 }
