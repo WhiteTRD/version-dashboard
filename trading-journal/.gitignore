@@ -1,3 +1,5 @@
 .next/
 *.tsbuildinfo
 prisma/dev.db
+test-results/
+playwright-report/
