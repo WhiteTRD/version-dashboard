@@ -52,15 +52,15 @@ beforeEach(() => {
 test('replaces edit-mode mistakes instead of appending stale joins', async () => {
   await saveTrade({
     id: 1,
-    dateTimeIso: '2026-03-27 09:30',
+    dateTimeIso: new Date(2026, 2, 27, 9, 30).toISOString(),
     pair: 'BTCUSDT',
     setup: 'Setup#3',
     position: 'LONG',
-    riskPercent: '1',
-    rrRatio: '2.2',
+    riskPercent: 1,
+    rrRatio: 2.2,
     followPlan: true,
     isWin: true,
-    profitPercent: '1.8',
+    profitPercent: 1.8,
     mistakes: ['A', 'C'],
   });
 

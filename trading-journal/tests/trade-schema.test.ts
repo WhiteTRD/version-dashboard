@@ -1,10 +1,14 @@
 import { expect, test } from 'vitest';
 
-import { parseDateTimeInput, tradeSchema } from '@/lib/validation/trade-schema';
+import {
+  normalizeTradeFormInput,
+  parseDateTimeInput,
+  tradeSubmissionSchema,
+} from '@/lib/validation/trade-schema';
 
 test('normalizes the quick-entry payload into ISO and numeric values', () => {
-  const result = tradeSchema.parse({
-    dateTimeIso: '2026-03-27 09:30',
+  const result = normalizeTradeFormInput({
+    dateTime: '2026-03-27 09:30',
     pair: 'BTCUSDT',
     setup: 'Setup#3',
     position: 'LONG',
@@ -13,7 +17,7 @@ test('normalizes the quick-entry payload into ISO and numeric values', () => {
     followPlan: true,
     isWin: false,
     profitPercent: '1.8',
-    mistakes: ['Lost of context'],
+    mistakes: 'Lost of context',
   });
 
   expect(result.dateTimeIso).toBe(new Date(2026, 2, 27, 9, 30).toISOString());
@@ -23,25 +27,42 @@ test('normalizes the quick-entry payload into ISO and numeric values', () => {
 });
 
 test('rejects missing required numeric fields', () => {
-  const result = tradeSchema.safeParse({
-    dateTimeIso: '2026-03-27 09:30',
-    pair: 'BTCUSDT',
-    setup: 'Setup#3',
-    position: 'LONG',
+  expect(() =>
+    normalizeTradeFormInput({
+      dateTime: '2026-03-27 09:30',
+      pair: 'BTCUSDT',
+      setup: 'Setup#3',
+      position: 'LONG',
     riskPercent: '',
     rrRatio: '',
     followPlan: true,
     isWin: false,
-    profitPercent: '0',
+      profitPercent: '0',
+      mistakes: '',
+    }),
+  ).toThrow();
+});
+
+test('accepts a persisted ISO payload shape', () => {
+  const result = tradeSubmissionSchema.parse({
+    dateTimeIso: new Date(2026, 2, 27, 9, 30).toISOString(),
+    pair: 'BTCUSDT',
+    setup: 'Setup#3',
+    position: 'LONG',
+    riskPercent: 1,
+    rrRatio: 2.2,
+    followPlan: true,
+    isWin: false,
+    profitPercent: 0,
     mistakes: [],
   });
 
-  expect(result.success).toBe(false);
+  expect(result.dateTimeIso).toBe(new Date(2026, 2, 27, 9, 30).toISOString());
 });
 
 test('rejects impossible datetime values', () => {
-  const result = tradeSchema.safeParse({
-    dateTimeIso: '2026-02-31 09:30',
+  expect(() => normalizeTradeFormInput({
+    dateTime: '2026-02-31 09:30',
     pair: 'BTCUSDT',
     setup: 'Setup#3',
     position: 'LONG',
@@ -50,10 +71,8 @@ test('rejects impossible datetime values', () => {
     followPlan: true,
     isWin: false,
     profitPercent: '0',
-    mistakes: [],
-  });
-
-  expect(result.success).toBe(false);
+    mistakes: '',
+  })).toThrow('Invalid date & time');
 });
 
 test('rejects date-only datetime input', () => {

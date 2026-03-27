@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const twoDigits = (value: number) => String(value).padStart(2, '0');
 
+const requiredTextField = z.string().trim().min(1);
+
 const requiredNumberField = z.preprocess(
   (value) => (typeof value === 'string' ? value.trim() : value),
   z.union([z.string().min(1), z.number()]).transform((value, ctx) => {
@@ -98,32 +100,59 @@ export function parseMistakesInput(value: string) {
   );
 }
 
-export const tradeSchema = z.object({
+const isoDateTimeSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((value) => {
+    const parsed = new Date(value);
+    return !Number.isNaN(parsed.valueOf()) && parsed.toISOString() === value;
+  }, 'Enter a valid date & time');
+
+export const tradeSubmissionSchema = z.object({
   id: z.number().int().positive().optional(),
-  dateTimeIso: z
-    .string()
-    .trim()
-    .min(1)
-    .transform((value, ctx) => {
-      try {
-        return parseDateTimeInput(value);
-      } catch {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Enter a valid date & time',
-        });
-        return z.NEVER;
-      }
-    }),
-  pair: z.string().trim().min(1),
+  dateTimeIso: isoDateTimeSchema,
+  pair: requiredTextField,
   setup: z.string().trim().default(''),
   position: z.enum(['LONG', 'SHORT']),
   riskPercent: requiredNumberField,
   rrRatio: requiredNumberField,
-  followPlan: z.coerce.boolean().default(false),
-  isWin: z.coerce.boolean().default(false),
-  profitPercent: z.coerce.number().default(0),
+  followPlan: z.boolean().default(false),
+  isWin: z.boolean().default(false),
+  profitPercent: z.number().default(0),
   mistakes: z.array(z.string().trim().min(1)).default([]),
 });
 
-export type TradeRecord = z.infer<typeof tradeSchema>;
+export type TradeSubmission = z.infer<typeof tradeSubmissionSchema>;
+
+type RawTradeFormInput = {
+  id?: string | number;
+  dateTime: string;
+  pair: string;
+  setup: string;
+  position: 'LONG' | 'SHORT';
+  riskPercent: string | number;
+  rrRatio: string | number;
+  followPlan: boolean;
+  isWin: boolean;
+  profitPercent: string | number;
+  mistakes: string;
+};
+
+export function normalizeTradeFormInput(input: RawTradeFormInput) {
+  return tradeSubmissionSchema.parse({
+    id: input.id === undefined || input.id === '' ? undefined : Number(input.id),
+    dateTimeIso: parseDateTimeInput(input.dateTime),
+    pair: input.pair.trim(),
+    setup: input.setup.trim(),
+    position: input.position,
+    riskPercent: input.riskPercent,
+    rrRatio: input.rrRatio,
+    followPlan: input.followPlan,
+    isWin: input.isWin,
+    profitPercent: input.profitPercent === '' ? 0 : Number(input.profitPercent),
+    mistakes: parseMistakesInput(input.mistakes),
+  });
+}
+
+export type TradeRecord = TradeSubmission;

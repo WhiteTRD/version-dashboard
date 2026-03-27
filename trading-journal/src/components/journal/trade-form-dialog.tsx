@@ -4,16 +4,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import {
   formatDateTimeInput,
-  parseMistakesInput,
-  tradeSchema,
+  normalizeTradeFormInput,
   type TradeRecord,
+  type TradeSubmission,
 } from '@/lib/validation/trade-schema';
 
 type TradeFormDialogProps = {
   open: boolean;
   mode?: 'create' | 'edit';
   initialValues?: Partial<TradeRecord>;
-  onSubmit: (values: TradeRecord) => Promise<unknown> | unknown;
+  onSubmit: (values: TradeSubmission) => Promise<unknown> | unknown;
   onOpenChange?: (open: boolean) => void;
 };
 
@@ -106,26 +106,24 @@ export function TradeFormDialog({
     setIsSaving(true);
 
     try {
-      const payload = tradeSchema.parse({
-        id: form.id ? Number(form.id) : undefined,
-        dateTimeIso: form.dateTime,
-        pair: form.pair.trim(),
-        setup: form.setup.trim(),
+      const payload = normalizeTradeFormInput({
+        id: form.id,
+        dateTime: form.dateTime,
+        pair: form.pair,
+        setup: form.setup,
         position: form.position,
         riskPercent: form.riskPercent,
         rrRatio: form.rrRatio,
         followPlan: form.followPlan,
         isWin: form.isWin,
-        profitPercent: Number(form.profitPercent || 0),
-        mistakes: parseMistakesInput(form.mistakes),
+        profitPercent: form.profitPercent,
+        mistakes: form.mistakes,
       });
 
       await onSubmit(payload);
       onOpenChange?.(false);
     } catch (submissionError) {
-      setError(
-        submissionError instanceof Error ? submissionError.message : 'Unable to save the trade.',
-      );
+      setError(submissionError instanceof Error ? 'Please check the entered values.' : 'Unable to save the trade.');
     } finally {
       setIsSaving(false);
     }

@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache';
 
 import { db } from '@/lib/db';
-import { tradeSchema } from '@/lib/validation/trade-schema';
+import { tradeSubmissionSchema } from '@/lib/validation/trade-schema';
 
 export async function saveTrade(input: unknown) {
-  const trade = tradeSchema.parse(input);
+  const trade = tradeSubmissionSchema.parse(input);
 
   const setupName = trade.setup.trim();
   const mistakeNames = trade.mistakes.map((mistake) => mistake.trim()).filter(Boolean);
