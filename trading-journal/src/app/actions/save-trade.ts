@@ -46,10 +46,10 @@ export async function saveTrade(input: unknown) {
     };
 
     const relationData =
-      mistakeRecords.length > 0
-        ? { mistakes: { connect: mistakeRecords.map((mistake) => ({ id: mistake.id })) } }
-        : trade.id
-          ? { mistakes: { set: [] } }
+      trade.id && trade.id > 0
+        ? { mistakes: { set: mistakeRecords.map((mistake) => ({ id: mistake.id })) } }
+        : mistakeRecords.length > 0
+          ? { mistakes: { connect: mistakeRecords.map((mistake) => ({ id: mistake.id })) } }
           : {};
 
     return trade.id

@@ -1,0 +1,57 @@
+import { expect, test } from 'vitest';
+
+import { tradeSchema } from '@/lib/validation/trade-schema';
+
+test('normalizes the quick-entry payload into ISO and numeric values', () => {
+  const result = tradeSchema.parse({
+    dateTimeIso: '2026-03-27 09:30',
+    pair: 'BTCUSDT',
+    setup: 'Setup#3',
+    position: 'LONG',
+    riskPercent: '1',
+    rrRatio: '2.2',
+    followPlan: true,
+    isWin: false,
+    profitPercent: '1.8',
+    mistakes: ['Lost of context'],
+  });
+
+  expect(result.dateTimeIso).toBe(new Date(2026, 2, 27, 9, 30).toISOString());
+  expect(result.riskPercent).toBe(1);
+  expect(result.rrRatio).toBe(2.2);
+  expect(result.profitPercent).toBe(1.8);
+});
+
+test('rejects missing required numeric fields', () => {
+  const result = tradeSchema.safeParse({
+    dateTimeIso: '2026-03-27 09:30',
+    pair: 'BTCUSDT',
+    setup: 'Setup#3',
+    position: 'LONG',
+    riskPercent: '',
+    rrRatio: '',
+    followPlan: true,
+    isWin: false,
+    profitPercent: '0',
+    mistakes: [],
+  });
+
+  expect(result.success).toBe(false);
+});
+
+test('rejects impossible datetime values', () => {
+  const result = tradeSchema.safeParse({
+    dateTimeIso: '2026-02-31 09:30',
+    pair: 'BTCUSDT',
+    setup: 'Setup#3',
+    position: 'LONG',
+    riskPercent: '1',
+    rrRatio: '2.2',
+    followPlan: true,
+    isWin: false,
+    profitPercent: '0',
+    mistakes: [],
+  });
+
+  expect(result.success).toBe(false);
+});

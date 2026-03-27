@@ -4,7 +4,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import {
   formatDateTimeInput,
-  parseDateTimeInput,
   parseMistakesInput,
   tradeSchema,
   type TradeRecord,
@@ -109,12 +108,12 @@ export function TradeFormDialog({
     try {
       const payload = tradeSchema.parse({
         id: form.id ? Number(form.id) : undefined,
-        dateTimeIso: parseDateTimeInput(form.dateTime),
+        dateTimeIso: form.dateTime,
         pair: form.pair.trim(),
         setup: form.setup.trim(),
         position: form.position,
-        riskPercent: Number(form.riskPercent || 0),
-        rrRatio: Number(form.rrRatio || 0),
+        riskPercent: form.riskPercent,
+        rrRatio: form.rrRatio,
         followPlan: form.followPlan,
         isWin: form.isWin,
         profitPercent: Number(form.profitPercent || 0),
@@ -137,19 +136,25 @@ export function TradeFormDialog({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+      role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onOpenChange?.(false);
         }
       }}
     >
-      <div className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trade-form-dialog-title"
+        className="w-full max-w-3xl rounded-3xl border border-slate-200 bg-white shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
               {mode === 'edit' ? 'Edit trade' : 'New trade'}
             </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+            <h2 id="trade-form-dialog-title" className="text-2xl font-semibold tracking-tight text-slate-950">
               Quick trade entry
             </h2>
             <p className="text-sm text-slate-600">
