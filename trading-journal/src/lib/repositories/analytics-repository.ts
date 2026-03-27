@@ -1,8 +1,15 @@
+import type { TradePosition } from '@prisma/client';
+import { db } from '@/lib/db';
+import type { PerformanceMetricTrade } from '@/lib/repositories/performance-metrics';
+import { summarizePerformanceMetrics } from '@/lib/repositories/performance-metrics';
 import type { SetupSummary } from '@/lib/repositories/setups-repository';
 import { listSetupSummaries } from '@/lib/repositories/setups-repository';
-import { listTrades, summarizePositions, type TradeLike } from '@/lib/repositories/trades-repository';
 
-type OverviewTrade = Pick<TradeLike, 'rrRatio' | 'profitPercent' | 'followPlan' | 'isWin'>;
+type OverviewTrade = PerformanceMetricTrade;
+
+type PositionTrade = PerformanceMetricTrade & {
+  position: TradePosition | string;
+};
 
 type EquityTrade = {
   id: number;
@@ -15,7 +22,24 @@ type MistakeTrade = {
   mistakes: MistakeRef[];
 };
 
-type LoadedTrade = Awaited<ReturnType<typeof listTrades>>[number];
+type AnalyticsTradeRecord = {
+  id: number;
+  dateTime: Date;
+  position: TradePosition;
+  rrRatio: number;
+  profitPercent: number;
+  followPlan: boolean;
+  isWin: boolean;
+  mistakes: Array<{ name: string }>;
+};
+
+type PositionsTradeRecord = {
+  position: TradePosition;
+  rrRatio: number;
+  profitPercent: number;
+  followPlan: boolean;
+  isWin: boolean;
+};
 
 export type OverviewSummary = {
   totalTrades: number;
@@ -63,66 +87,49 @@ export type PositionsViewData = {
 
 const round = (value: number, fractionDigits = 1) => Number(value.toFixed(fractionDigits));
 
-const mapTradeInputs = (trades: LoadedTrade[]) => {
-  const overviewTrades: OverviewTrade[] = [];
-  const equityTrades: EquityTrade[] = [];
-  const mistakeTrades: MistakeTrade[] = [];
-  const positionTrades: TradeLike[] = [];
-
-  for (const trade of trades) {
-    overviewTrades.push({
-      rrRatio: trade.rrRatio,
-      profitPercent: trade.profitPercent,
-      followPlan: trade.followPlan,
-      isWin: trade.isWin,
-    });
-
-    equityTrades.push({
-      id: trade.id,
-      dateTime: trade.dateTime,
-      profitPercent: trade.profitPercent,
-    });
-
-    mistakeTrades.push({
-      mistakes: trade.mistakes.map((mistake) => mistake.name),
-    });
-
-    positionTrades.push({
-      position: trade.position,
-      rrRatio: trade.rrRatio,
-      profitPercent: trade.profitPercent,
-      followPlan: trade.followPlan,
-      isWin: trade.isWin,
-    });
-  }
-
-  return { overviewTrades, equityTrades, mistakeTrades, positionTrades };
-};
-
 const normalizeMistakeName = (mistake: MistakeRef) => (typeof mistake === 'string' ? mistake.trim() : mistake.name.trim());
 
-export function summarizeOverview(trades: OverviewTrade[]): OverviewSummary {
-  if (trades.length === 0) {
-    return {
-      totalTrades: 0,
-      winRate: 0,
-      avgRR: 0,
-      netProfitPercent: 0,
-      followPlanRate: 0,
-    };
-  }
+async function listAnalyticsTrades(): Promise<AnalyticsTradeRecord[]> {
+  return db.trade.findMany({
+    orderBy: { dateTime: 'asc' },
+    select: {
+      id: true,
+      dateTime: true,
+      position: true,
+      rrRatio: true,
+      profitPercent: true,
+      followPlan: true,
+      isWin: true,
+      mistakes: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+}
 
-  const winCount = trades.filter((trade) => trade.isWin).length;
-  const followPlanCount = trades.filter((trade) => trade.followPlan).length;
-  const rrSum = trades.reduce((sum, trade) => sum + trade.rrRatio, 0);
-  const netProfit = trades.reduce((sum, trade) => sum + trade.profitPercent, 0);
+async function listPositionMetricTrades(): Promise<PositionsTradeRecord[]> {
+  return db.trade.findMany({
+    select: {
+      position: true,
+      rrRatio: true,
+      profitPercent: true,
+      followPlan: true,
+      isWin: true,
+    },
+  });
+}
+
+export function summarizeOverview(trades: OverviewTrade[]): OverviewSummary {
+  const summary = summarizePerformanceMetrics(trades);
 
   return {
-    totalTrades: trades.length,
-    winRate: round((winCount / trades.length) * 100),
-    avgRR: round(rrSum / trades.length, 2),
-    netProfitPercent: round(netProfit),
-    followPlanRate: round((followPlanCount / trades.length) * 100),
+    totalTrades: summary.tradeCount,
+    winRate: summary.winRate,
+    avgRR: summary.avgRR,
+    netProfitPercent: summary.netProfitPercent,
+    followPlanRate: summary.followPlanRate,
   };
 }
 
@@ -175,46 +182,64 @@ export function summarizeMistakesBreakdown(trades: MistakeTrade[]): MistakeBreak
     .sort((left, right) => (right.count === left.count ? left.name.localeCompare(right.name) : right.count - left.count));
 }
 
-export function summarizePositionRows(trades: TradeLike[]): PositionStatsRow[] {
-  const summary = summarizePositions(trades);
+export function summarizePositionRows(trades: PositionTrade[]): PositionStatsRow[] {
+  const longTrades: PerformanceMetricTrade[] = [];
+  const shortTrades: PerformanceMetricTrade[] = [];
 
-  const toRow = (position: 'Long' | 'Short', bucket: (typeof summary)['long']): PositionStatsRow => {
-    const tradesAmount = bucket.tradeAmount;
-    const followPlanRate = tradesAmount === 0 ? 0 : round((bucket.followPlanCount / tradesAmount) * 100);
-    const avgRR = tradesAmount === 0 ? 0 : round(bucket.sumRR / tradesAmount, 2);
+  for (const trade of trades) {
+    const metricTrade = {
+      rrRatio: trade.rrRatio,
+      profitPercent: trade.profitPercent,
+      followPlan: trade.followPlan,
+      isWin: trade.isWin,
+    };
+
+    if (trade.position === 'LONG') {
+      longTrades.push(metricTrade);
+      continue;
+    }
+
+    if (trade.position === 'SHORT') {
+      shortTrades.push(metricTrade);
+      continue;
+    }
+
+    throw new Error(`Invalid trade position: ${String(trade.position)}`);
+  }
+
+  const buildRow = (position: 'Long' | 'Short', bucket: PerformanceMetricTrade[]): PositionStatsRow => {
+    const summary = summarizePerformanceMetrics(bucket);
 
     return {
       position,
-      trades: tradesAmount,
-      winRate: bucket.winRate,
-      avgRR,
-      netProfitPercent: round(bucket.profitPercent),
-      followPlanRate,
+      trades: summary.tradeCount,
+      winRate: summary.winRate,
+      avgRR: summary.avgRR,
+      netProfitPercent: summary.netProfitPercent,
+      followPlanRate: summary.followPlanRate,
     };
   };
 
-  return [toRow('Long', summary.long), toRow('Short', summary.short)];
+  return [buildRow('Long', longTrades), buildRow('Short', shortTrades)];
 }
 
 export async function getAnalyticsViewData(): Promise<AnalyticsViewData> {
-  const [trades, setupPerformance] = await Promise.all([listTrades(), listSetupSummaries()]);
-  const mapped = mapTradeInputs(trades);
+  const [trades, setupPerformance] = await Promise.all([listAnalyticsTrades(), listSetupSummaries()]);
 
   return {
-    overview: summarizeOverview(mapped.overviewTrades),
-    equitySeries: buildEquitySeries(mapped.equityTrades),
-    mistakes: summarizeMistakesBreakdown(mapped.mistakeTrades),
-    positions: summarizePositionRows(mapped.positionTrades),
+    overview: summarizeOverview(trades),
+    equitySeries: buildEquitySeries(trades),
+    mistakes: summarizeMistakesBreakdown(trades),
+    positions: summarizePositionRows(trades),
     setupPerformance,
   };
 }
 
 export async function getPositionsViewData(): Promise<PositionsViewData> {
-  const trades = await listTrades();
-  const mapped = mapTradeInputs(trades);
+  const trades = await listPositionMetricTrades();
 
   return {
-    overview: summarizeOverview(mapped.overviewTrades),
-    rows: summarizePositionRows(mapped.positionTrades),
+    overview: summarizeOverview(trades),
+    rows: summarizePositionRows(trades),
   };
 }

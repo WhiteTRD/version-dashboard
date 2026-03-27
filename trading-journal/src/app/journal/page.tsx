@@ -1,37 +1,21 @@
 import { AppShell } from '@/components/app-shell';
 import type { JournalStats, JournalTrade } from '@/components/journal/journal-page';
 import { JournalPage } from '@/components/journal/journal-page';
+import { summarizePerformanceMetrics } from '@/lib/repositories/performance-metrics';
 import { listTrades } from '@/lib/repositories/trades-repository';
 import { parseStoredArtifactBlocks } from '@/lib/validation/artifact-schema';
 
 export const dynamic = 'force-dynamic';
 
-const round = (value: number, fractionDigits = 1) => Number(value.toFixed(fractionDigits));
-
 const calculateStats = (trades: JournalTrade[]): JournalStats => {
-  const totalTrades = trades.length;
-
-  if (totalTrades === 0) {
-    return {
-      trades: 0,
-      winRate: 0,
-      avgRR: 0,
-      netProfit: 0,
-      followPlan: 0,
-    };
-  }
-
-  const winCount = trades.filter((trade) => trade.isWin).length;
-  const followPlanCount = trades.filter((trade) => trade.followPlan).length;
-  const rrSum = trades.reduce((sum, trade) => sum + trade.rrRatio, 0);
-  const netProfit = trades.reduce((sum, trade) => sum + trade.profitPercent, 0);
+  const summary = summarizePerformanceMetrics(trades);
 
   return {
-    trades: totalTrades,
-    winRate: round((winCount / totalTrades) * 100),
-    avgRR: round(rrSum / totalTrades, 2),
-    netProfit: round(netProfit),
-    followPlan: round((followPlanCount / totalTrades) * 100),
+    trades: summary.tradeCount,
+    winRate: summary.winRate,
+    avgRR: summary.avgRR,
+    netProfit: summary.netProfitPercent,
+    followPlan: summary.followPlanRate,
   };
 };
 

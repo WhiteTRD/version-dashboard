@@ -1,9 +1,7 @@
 import type { PositionStatsRow } from '@/lib/repositories/analytics-repository';
 
-export type PositionsStatsTableRow = Pick<PositionStatsRow, 'position'> & Partial<Omit<PositionStatsRow, 'position'>>;
-
 type PositionsStatsTableProps = {
-  rows: PositionsStatsTableRow[];
+  rows: PositionStatsRow[];
 };
 
 const formatPercent = (value: number) => `${value.toFixed(1)}%`;
@@ -25,23 +23,17 @@ export function PositionsStatsTable({ rows }: PositionsStatsTableProps) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((row) => {
-              const trades = row.trades ?? 0;
-              const winRate = row.winRate ?? 0;
-              const avgRR = row.avgRR ?? 0;
-              const netProfitPercent = row.netProfitPercent ?? 0;
-              const followPlanRate = row.followPlanRate ?? 0;
-
               return (
                 <tr key={row.position} className="text-sm text-slate-700">
                   <td className="px-4 py-3 font-medium text-slate-900">{row.position}</td>
-                  <td className="px-4 py-3">{trades}</td>
-                  <td className="px-4 py-3">{formatPercent(winRate)}</td>
-                  <td className="px-4 py-3">{avgRR.toFixed(2)}R</td>
+                  <td className="px-4 py-3">{row.trades}</td>
+                  <td className="px-4 py-3">{formatPercent(row.winRate)}</td>
+                  <td className="px-4 py-3">{row.avgRR.toFixed(2)}R</td>
                   <td className="px-4 py-3">
-                    {netProfitPercent >= 0 ? '+' : ''}
-                    {formatPercent(netProfitPercent)}
+                    {row.netProfitPercent >= 0 ? '+' : ''}
+                    {formatPercent(row.netProfitPercent)}
                   </td>
-                  <td className="px-4 py-3">{formatPercent(followPlanRate)}</td>
+                  <td className="px-4 py-3">{formatPercent(row.followPlanRate)}</td>
                 </tr>
               );
             })}

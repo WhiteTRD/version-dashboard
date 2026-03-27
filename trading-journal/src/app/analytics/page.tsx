@@ -11,6 +11,19 @@ const formatPercent = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixe
 
 export default async function AnalyticsRoutePage() {
   const analytics = await getAnalyticsViewData();
+  const topSetups = [...analytics.setupPerformance]
+    .sort((left, right) => {
+      if (right.netProfitPercent !== left.netProfitPercent) {
+        return right.netProfitPercent - left.netProfitPercent;
+      }
+
+      if (right.tradeCount !== left.tradeCount) {
+        return right.tradeCount - left.tradeCount;
+      }
+
+      return left.name.localeCompare(right.name);
+    })
+    .slice(0, 5);
 
   return (
     <AppShell>
@@ -44,12 +57,12 @@ export default async function AnalyticsRoutePage() {
             <PositionsStatsTable rows={analytics.positions} />
           </div>
           <section className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Setup performance</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Top setups by net profit</h2>
             <div className="mt-4 space-y-3">
-              {analytics.setupPerformance.length === 0 ? (
+              {topSetups.length === 0 ? (
                 <p className="text-sm text-slate-500">No setup data yet.</p>
               ) : (
-                analytics.setupPerformance.slice(0, 5).map((setup) => (
+                topSetups.map((setup) => (
                   <article key={setup.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-sm font-semibold text-slate-900">{setup.name}</p>
