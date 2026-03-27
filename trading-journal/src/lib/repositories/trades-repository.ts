@@ -32,13 +32,22 @@ const emptySummary = (): PositionSummary => ({
 
 const round = (value: number) => Number(value.toFixed(2));
 
-const normalizePosition = (position: TradeLike['position']) =>
-  String(position).toUpperCase() === 'SHORT' ? 'short' : 'long';
+const normalizePosition = (position: TradeLike['position']) => {
+  if (position === 'LONG') {
+    return 'long' as const;
+  }
+
+  if (position === 'SHORT') {
+    return 'short' as const;
+  }
+
+  throw new Error(`Invalid trade position: ${String(position)}`);
+};
 
 const updateSummary = (summary: PositionSummary, trade: TradeLike) => {
   summary.tradeAmount += 1;
-  summary.sumRR = round(summary.sumRR + trade.rrRatio);
-  summary.profitPercent = round(summary.profitPercent + trade.profitPercent);
+  summary.sumRR += trade.rrRatio;
+  summary.profitPercent += trade.profitPercent;
   if (trade.followPlan) {
     summary.followPlanCount += 1;
   }
@@ -55,6 +64,8 @@ const finalizeSummary = (summary: PositionSummary) => {
   return {
     ...summary,
     winRate: round((summary.winRate / summary.tradeAmount) * 100),
+    sumRR: round(summary.sumRR),
+    profitPercent: round(summary.profitPercent),
   };
 };
 

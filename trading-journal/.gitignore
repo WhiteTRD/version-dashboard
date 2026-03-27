@@ -1,2 +1,3 @@
 .next/
 *.tsbuildinfo
+prisma/dev.db
