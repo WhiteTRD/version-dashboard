@@ -5,17 +5,17 @@ import { TradesTable } from '@/components/journal/trades-table';
 test('renders the approved trade ledger columns', () => {
   render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
 
-  expect(screen.getByText('Trade')).toBeInTheDocument();
-  expect(screen.getByText('Date & Time')).toBeInTheDocument();
-  expect(screen.getByText('Pair')).toBeInTheDocument();
-  expect(screen.getByText('Setup')).toBeInTheDocument();
-  expect(screen.getByText('Position')).toBeInTheDocument();
-  expect(screen.getByText('Risk, %')).toBeInTheDocument();
-  expect(screen.getByText('RR ratio')).toBeInTheDocument();
-  expect(screen.getByText('Follow plan')).toBeInTheDocument();
-  expect(screen.getByText('Win')).toBeInTheDocument();
-  expect(screen.getByText('Profit, %')).toBeInTheDocument();
-  expect(screen.getByText('Mistakes')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Trade' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: /date & time/i })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Pair' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Setup' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Position' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Risk, %' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'RR ratio' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Follow plan' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Win' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Profit, %' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Mistakes' })).toBeInTheDocument();
 });
 
 test('sorts the trade ledger by clicking column headers', async () => {
@@ -24,7 +24,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
       trades={[
         {
           id: '115',
-          dateTime: 'January 9, 2025',
+          dateTimeIso: '2025-01-09T09:30:00Z',
           pair: 'BTCUSDT',
           setup: 'Setup#3',
           position: 'LONG',
@@ -37,7 +37,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
         },
         {
           id: '114',
-          dateTime: 'January 6, 2025',
+          dateTimeIso: '2025-01-06T14:15:00Z',
           pair: 'ETHUSDT',
           setup: 'Setup#2',
           position: 'SHORT',
@@ -53,7 +53,28 @@ test('sorts the trade ledger by clicking column headers', async () => {
   );
 
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('115');
+  expect(screen.getByText(/Jan 9, 2025/i)).toBeInTheDocument();
+  expect(screen.queryByText('2025-01-09T09:30:00Z')).not.toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: /date & time/i })).toHaveAttribute('aria-sort', 'descending');
+  expect(screen.getByRole('columnheader', { name: /trade/i })).not.toHaveAttribute('aria-sort');
 
   fireEvent.click(screen.getByRole('button', { name: /trade/i }));
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('114');
+  expect(screen.getByRole('columnheader', { name: /trade/i })).toHaveAttribute('aria-sort', 'ascending');
+  expect(screen.getByRole('columnheader', { name: /date & time/i })).not.toHaveAttribute('aria-sort');
+});
+
+test('formats quick stats with domain-specific units', () => {
+  render(
+    <JournalPage
+      trades={[]}
+      stats={{ trades: 12, winRate: 66.7, avgRR: 1.25, netProfit: 12.3, followPlan: 75 }}
+    />,
+  );
+
+  expect(screen.getByText('12')).toBeInTheDocument();
+  expect(screen.getByText('66.7%')).toBeInTheDocument();
+  expect(screen.getByText('1.25R')).toBeInTheDocument();
+  expect(screen.getByText('+12.3%')).toBeInTheDocument();
+  expect(screen.getByText('75.0%')).toBeInTheDocument();
 });

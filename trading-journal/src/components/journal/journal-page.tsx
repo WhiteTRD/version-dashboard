@@ -4,7 +4,7 @@ import { TradesTable } from '@/components/journal/trades-table';
 
 export type JournalTrade = {
   id: string;
-  dateTime: string;
+  dateTimeIso: string;
   pair: string;
   setup: string;
   position: 'LONG' | 'SHORT';

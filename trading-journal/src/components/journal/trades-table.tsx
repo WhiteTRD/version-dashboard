@@ -10,7 +10,7 @@ type TradesTableProps = {
 
 const columns = ['Trade', 'Date & Time', 'Pair', 'Setup', 'Position', 'Risk, %', 'RR ratio', 'Follow plan', 'Win', 'Profit, %', 'Mistakes'];
 
-type SortKey = 'id' | 'dateTime' | 'pair' | 'setup' | 'position' | 'riskPercent' | 'rrRatio' | 'followPlan' | 'isWin' | 'profitPercent' | 'mistakes';
+type SortKey = 'id' | 'dateTimeIso' | 'pair' | 'setup' | 'position' | 'riskPercent' | 'rrRatio' | 'followPlan' | 'isWin' | 'profitPercent' | 'mistakes';
 
 type SortState = {
   key: SortKey;
@@ -19,7 +19,7 @@ type SortState = {
 
 const columnSortMap: Record<string, SortKey | null> = {
   Trade: 'id',
-  'Date & Time': 'dateTime',
+  'Date & Time': 'dateTimeIso',
   Pair: 'pair',
   Setup: 'setup',
   Position: 'position',
@@ -44,8 +44,8 @@ function compareValues(a: JournalTrade, b: JournalTrade, key: SortKey) {
     return a.mistakes.length - b.mistakes.length;
   }
 
-  if (key === 'dateTime') {
-    return new Date(a.dateTime).getTime() - new Date(b.dateTime).getTime();
+  if (key === 'dateTimeIso') {
+    return new Date(a.dateTimeIso).getTime() - new Date(b.dateTimeIso).getTime();
   }
 
   if (typeof a[key] === 'number' && typeof b[key] === 'number') {
@@ -56,7 +56,7 @@ function compareValues(a: JournalTrade, b: JournalTrade, key: SortKey) {
 }
 
 export function TradesTable({ trades }: TradesTableProps) {
-  const [sortState, setSortState] = useState<SortState>({ key: 'dateTime', direction: 'desc' });
+  const [sortState, setSortState] = useState<SortState>({ key: 'dateTimeIso', direction: 'desc' });
 
   const sortedTrades = useMemo(() => {
     return [...trades].sort((left, right) => {
@@ -77,8 +77,16 @@ export function TradesTable({ trades }: TradesTableProps) {
         return { key: sortKey, direction: current.direction === 'asc' ? 'desc' : 'asc' };
       }
 
-      return { key: sortKey, direction: sortKey === 'dateTime' ? 'desc' : 'asc' };
+      return { key: sortKey, direction: sortKey === 'dateTimeIso' ? 'desc' : 'asc' };
     });
+  }
+
+  function formatTradeDateTime(dateTimeIso: string) {
+    return new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(dateTimeIso));
   }
 
   return (
@@ -91,19 +99,19 @@ export function TradesTable({ trades }: TradesTableProps) {
                 <th
                   key={column}
                   className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                  aria-sort={
+                    columnSortMap[column] && sortState.key === columnSortMap[column]
+                      ? sortState.direction === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
                 >
                   {columnSortMap[column] ? (
                     <button
                       type="button"
                       onClick={() => handleSort(column)}
                       className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition hover:text-slate-950"
-                      aria-sort={
-                        sortState.key === columnSortMap[column]
-                          ? sortState.direction === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
                     >
                       <span>{column}</span>
                       <span aria-hidden="true" className="text-[10px] leading-none">
@@ -128,7 +136,7 @@ export function TradesTable({ trades }: TradesTableProps) {
               sortedTrades.map((trade) => (
                 <tr key={trade.id} className="border-b border-slate-100 transition hover:bg-slate-50">
                   <td className="px-4 py-4 text-sm font-medium text-slate-950">{trade.id}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.dateTime}</td>
+                  <td className="px-4 py-4 text-sm text-slate-600">{formatTradeDateTime(trade.dateTimeIso)}</td>
                   <td className="px-4 py-4 text-sm text-slate-600">{trade.pair}</td>
                   <td className="px-4 py-4 text-sm text-slate-600">{trade.setup}</td>
                   <td className="px-4 py-4 text-sm text-slate-600">{trade.position}</td>

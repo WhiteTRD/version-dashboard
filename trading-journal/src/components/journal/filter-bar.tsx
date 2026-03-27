@@ -1,4 +1,4 @@
-const filters = ['Date range', 'Pairs', 'Setups', 'Positions', 'Errors', 'Discipline', 'Result'];
+const filters = ['Date range', 'Pair', 'Setup', 'Position', 'Mistake', 'Follow plan', 'Win/Loss'];
 
 export function FilterBar() {
   return (

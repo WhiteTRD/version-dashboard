@@ -4,7 +4,7 @@ import { JournalPage } from '@/components/journal/journal-page';
 const sampleTrades = [
   {
     id: '115',
-    dateTime: 'January 9, 2025',
+    dateTimeIso: '2025-01-09T09:30:00Z',
     pair: 'BTCUSDT',
     setup: 'Setup#3',
     position: 'LONG' as const,
@@ -17,7 +17,7 @@ const sampleTrades = [
   },
   {
     id: '114',
-    dateTime: 'January 6, 2025',
+    dateTimeIso: '2025-01-06T14:15:00Z',
     pair: 'BTCUSDT',
     setup: 'Setup#3',
     position: 'LONG' as const,
