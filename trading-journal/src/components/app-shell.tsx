@@ -7,7 +7,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-4">
           <div className="text-lg font-semibold tracking-tight">Trading Journal</div>
           <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
-            <a href="/" className="text-slate-950">
+            <a href="/journal" className="text-slate-950">
               Journal
             </a>
             <a href="/analytics">Analytics</a>
