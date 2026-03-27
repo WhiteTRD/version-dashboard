@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { tradeSchema } from '@/lib/validation/trade-schema';
+import { parseDateTimeInput, tradeSchema } from '@/lib/validation/trade-schema';
 
 test('normalizes the quick-entry payload into ISO and numeric values', () => {
   const result = tradeSchema.parse({
@@ -54,4 +54,12 @@ test('rejects impossible datetime values', () => {
   });
 
   expect(result.success).toBe(false);
+});
+
+test('rejects date-only datetime input', () => {
+  expect(() => parseDateTimeInput('2026-03-27')).toThrow('Invalid date & time');
+});
+
+test('rejects free-form datetime input', () => {
+  expect(() => parseDateTimeInput('March 27, 2026 9:30 AM')).toThrow('Invalid date & time');
 });

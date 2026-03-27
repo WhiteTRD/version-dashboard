@@ -19,7 +19,7 @@ const requiredNumberField = z.preprocess(
   }),
 );
 
-const dateTimePattern = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/;
+const dateTimePattern = /^(\d{4})-(\d{2})-(\d{2})(?:[ T])(\d{2}):(\d{2})$/;
 
 export function formatDateTimeInput(value: string) {
   const date = new Date(value);
@@ -32,7 +32,7 @@ export function formatDateTimeInput(value: string) {
 }
 
 export function parseDateTimeInput(value: string) {
-  const trimmed = value.trim().replace('T', ' ');
+  const trimmed = value.trim();
   const match = trimmed.match(dateTimePattern);
 
   if (match) {
@@ -84,13 +84,7 @@ export function parseDateTimeInput(value: string) {
     }
   }
 
-  const parsed = new Date(trimmed);
-
-  if (Number.isNaN(parsed.valueOf())) {
-    throw new Error('Invalid date & time');
-  }
-
-  return parsed.toISOString();
+  throw new Error('Invalid date & time');
 }
 
 export function parseMistakesInput(value: string) {
