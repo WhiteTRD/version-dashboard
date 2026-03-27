@@ -1,6 +1,7 @@
 import { FilterBar } from '@/components/journal/filter-bar';
 import { QuickStatsStrip } from '@/components/journal/quick-stats-strip';
 import { TradesTable } from '@/components/journal/trades-table';
+import type { ArtifactBlock } from '@/lib/validation/artifact-schema';
 
 export type JournalTrade = {
   id: number;
@@ -14,6 +15,7 @@ export type JournalTrade = {
   isWin: boolean;
   profitPercent: number;
   mistakes: string[];
+  artifactBlocks: ArtifactBlock[];
 };
 
 export type JournalStats = {

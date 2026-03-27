@@ -1,10 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { ArtifactToolbar, type ArtifactQuickBlockType } from '@/components/artifact/artifact-toolbar';
 import { TimeframeChip } from '@/components/artifact/timeframe-chip';
 import { TradeArtifactEditor } from '@/components/artifact/trade-artifact-editor';
+import {
+  ARTIFACT_SAVE_ERROR_MESSAGE,
+  ARTIFACT_UPLOAD_ERROR_MESSAGE,
+  normalizeArtifactBlocks,
+  type ArtifactBlock,
+} from '@/lib/validation/artifact-schema';
 
 export type TradeArtifactTrade = {
   id: number | string;
@@ -13,83 +19,7 @@ export type TradeArtifactTrade = {
   dateTime: string;
 };
 
-export type TradeArtifactTimeframeBlock = {
-  id: string;
-  type: 'timeframe';
-  payload: {
-    label: string;
-  };
-};
-
-export type TradeArtifactTextBlock = {
-  id: string;
-  type: 'text';
-  payload: {
-    content: string;
-  };
-};
-
-export type TradeArtifactChecklistBlock = {
-  id: string;
-  type: 'checklist';
-  payload: {
-    items: Array<{
-      id: string;
-      text: string;
-      checked: boolean;
-    }>;
-  };
-};
-
-export type TradeArtifactCalloutBlock = {
-  id: string;
-  type: 'callout';
-  payload: {
-    tone: 'info' | 'success' | 'warning' | 'danger';
-    content: string;
-  };
-};
-
-export type TradeArtifactDividerBlock = {
-  id: string;
-  type: 'divider';
-  payload: {
-    label?: string;
-  };
-};
-
-export type TradeArtifactImageBlock = {
-  id: string;
-  type: 'image';
-  payload: {
-    src: string;
-    alt?: string;
-    caption?: string;
-  };
-};
-
-export type TradeArtifactGalleryBlock = {
-  id: string;
-  type: 'gallery';
-  payload: {
-    columns?: 2 | 3;
-    images: Array<{
-      id: string;
-      src: string;
-      alt?: string;
-      caption?: string;
-    }>;
-  };
-};
-
-export type TradeArtifactBlock =
-  | TradeArtifactTimeframeBlock
-  | TradeArtifactTextBlock
-  | TradeArtifactChecklistBlock
-  | TradeArtifactCalloutBlock
-  | TradeArtifactDividerBlock
-  | TradeArtifactImageBlock
-  | TradeArtifactGalleryBlock;
+export type TradeArtifactBlock = ArtifactBlock;
 
 type TradeArtifactSheetProps = {
   open: boolean;
@@ -100,6 +30,11 @@ type TradeArtifactSheetProps = {
   onBlocksChange?: (blocks: TradeArtifactBlock[]) => void;
 };
 
+const MAX_UPLOAD_BYTES_PER_FILE = 3 * 1024 * 1024;
+const MAX_UPLOAD_TOTAL_BYTES = 8 * 1024 * 1024;
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 const createId = () => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -108,7 +43,7 @@ const createId = () => {
   return `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
 };
 
-const calloutToneClasses: Record<TradeArtifactCalloutBlock['payload']['tone'], string> = {
+const calloutToneClasses: Record<'info' | 'success' | 'warning' | 'danger', string> = {
   info: 'border-sky-200 bg-sky-50 text-sky-800',
   success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   warning: 'border-amber-200 bg-amber-50 text-amber-900',
@@ -166,27 +101,88 @@ const readFileAsDataUrl = (file: File) =>
         return;
       }
 
-      reject(new Error('Unable to read image file.'));
+      reject(new Error('reader-result-error'));
     };
-    reader.onerror = () => reject(reader.error ?? new Error('Unable to read image file.'));
+    reader.onerror = () => reject(new Error('reader-error'));
     reader.readAsDataURL(file);
   });
 
 export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, onBlocksChange }: TradeArtifactSheetProps) {
   const [draftBlocks, setDraftBlocks] = useState<TradeArtifactBlock[]>(blocks);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
       setDraftBlocks(blocks);
-      setSaveError(null);
+      setErrorMessage(null);
     }
   }, [blocks, open]);
 
   useEffect(() => {
     onBlocksChange?.(draftBlocks);
   }, [draftBlocks, onBlocksChange]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onOpenChange?.(false);
+        return;
+      }
+
+      if (event.key !== 'Tab') {
+        return;
+      }
+
+      const dialog = dialogRef.current;
+
+      if (!dialog) {
+        return;
+      }
+
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+
+      if (focusable.length === 0) {
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+        return;
+      }
+
+      if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+
+      if (restoreFocusRef.current && document.contains(restoreFocusRef.current)) {
+        restoreFocusRef.current.focus();
+      }
+    };
+  }, [onOpenChange, open]);
 
   if (!open) {
     return null;
@@ -205,23 +201,37 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
   };
 
   const handleUploadFiles = async (files: File[]) => {
-    const images = await Promise.all(
-      files.map(async (file) => ({
-        id: createId(),
-        src: await readFileAsDataUrl(file),
-        alt: file.name,
-        caption: '',
-      })),
-    );
+    setErrorMessage(null);
 
-    setDraftBlocks((current) => {
-      if (images.length === 1) {
-        const [image] = images;
-        return [...current, { id: createId(), type: 'image', payload: image }];
-      }
+    const oversizeFile = files.find((file) => file.size > MAX_UPLOAD_BYTES_PER_FILE);
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
 
-      return [...current, { id: createId(), type: 'gallery', payload: { columns: 3, images } }];
-    });
+    if (oversizeFile || totalSize > MAX_UPLOAD_TOTAL_BYTES) {
+      setErrorMessage(ARTIFACT_UPLOAD_ERROR_MESSAGE);
+      return;
+    }
+
+    try {
+      const images = await Promise.all(
+        files.map(async (file) => ({
+          id: createId(),
+          src: await readFileAsDataUrl(file),
+          alt: file.name,
+          caption: '',
+        })),
+      );
+
+      setDraftBlocks((current) => {
+        if (images.length === 1) {
+          const [image] = images;
+          return [...current, { id: createId(), type: 'image', payload: image }];
+        }
+
+        return [...current, { id: createId(), type: 'gallery', payload: { columns: 3, images } }];
+      });
+    } catch {
+      setErrorMessage(ARTIFACT_UPLOAD_ERROR_MESSAGE);
+    }
   };
 
   const handleSave = async () => {
@@ -229,13 +239,13 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
       return;
     }
 
-    setSaveError(null);
+    setErrorMessage(null);
     setIsSaving(true);
 
     try {
-      await onSave(draftBlocks);
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Unable to save trade artifact.');
+      await onSave(normalizeArtifactBlocks(draftBlocks));
+    } catch {
+      setErrorMessage(ARTIFACT_SAVE_ERROR_MESSAGE);
     } finally {
       setIsSaving(false);
     }
@@ -252,6 +262,7 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
       }}
     >
       <aside
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="trade-artifact-sheet-title"
@@ -271,6 +282,7 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
             </div>
             <div className="flex items-center gap-2">
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={() => onOpenChange?.(false)}
                 className="rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
@@ -415,7 +427,7 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
                         onChange={(event) =>
                           updateBlock(block.id, (current) =>
                             current.type === 'callout'
-                              ? { ...current, payload: { ...current.payload, tone: event.target.value as TradeArtifactCalloutBlock['payload']['tone'] } }
+                              ? { ...current, payload: { ...current.payload, tone: event.target.value as 'info' | 'success' | 'warning' | 'danger' } }
                               : current,
                           )
                         }
@@ -519,8 +531,8 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
           </div>
         </div>
 
-        {saveError ? (
-          <div className="border-t border-rose-200 bg-rose-50 px-6 py-3 text-sm text-rose-700">{saveError}</div>
+        {errorMessage ? (
+          <div className="border-t border-rose-200 bg-rose-50 px-6 py-3 text-sm text-rose-700">{errorMessage}</div>
         ) : null}
       </aside>
     </div>

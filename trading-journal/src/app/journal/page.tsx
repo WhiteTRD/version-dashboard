@@ -1,47 +1,63 @@
 import { AppShell } from '@/components/app-shell';
+import type { JournalStats, JournalTrade } from '@/components/journal/journal-page';
 import { JournalPage } from '@/components/journal/journal-page';
+import { listTrades } from '@/lib/repositories/trades-repository';
+import { parseStoredArtifactBlocks } from '@/lib/validation/artifact-schema';
 
-const sampleTrades = [
-  {
-    id: 115,
-    dateTimeIso: '2025-01-09T09:30:00Z',
-    pair: 'BTCUSDT',
-    setup: 'Setup#3',
-    position: 'LONG' as const,
-    riskPercent: 1.0,
-    rrRatio: -1,
-    followPlan: false,
-    isWin: false,
-    profitPercent: -1,
-    mistakes: ['Lost of context'],
-  },
-  {
-    id: 114,
-    dateTimeIso: '2025-01-06T14:15:00Z',
-    pair: 'BTCUSDT',
-    setup: 'Setup#3',
-    position: 'LONG' as const,
-    riskPercent: 1.0,
-    rrRatio: 2.2,
-    followPlan: true,
-    isWin: true,
-    profitPercent: 1.8,
-    mistakes: [],
-  },
-];
+export const dynamic = 'force-dynamic';
 
-const sampleStats = {
-  trades: 2,
-  winRate: 50,
-  avgRR: 0.6,
-  netProfit: 0.8,
-  followPlan: 50,
+const round = (value: number, fractionDigits = 1) => Number(value.toFixed(fractionDigits));
+
+const calculateStats = (trades: JournalTrade[]): JournalStats => {
+  const totalTrades = trades.length;
+
+  if (totalTrades === 0) {
+    return {
+      trades: 0,
+      winRate: 0,
+      avgRR: 0,
+      netProfit: 0,
+      followPlan: 0,
+    };
+  }
+
+  const winCount = trades.filter((trade) => trade.isWin).length;
+  const followPlanCount = trades.filter((trade) => trade.followPlan).length;
+  const rrSum = trades.reduce((sum, trade) => sum + trade.rrRatio, 0);
+  const netProfit = trades.reduce((sum, trade) => sum + trade.profitPercent, 0);
+
+  return {
+    trades: totalTrades,
+    winRate: round((winCount / totalTrades) * 100),
+    avgRR: round(rrSum / totalTrades, 2),
+    netProfit: round(netProfit),
+    followPlan: round((followPlanCount / totalTrades) * 100),
+  };
 };
 
-export default function JournalRoutePage() {
+export default async function JournalRoutePage() {
+  const trades = await listTrades();
+
+  const mappedTrades: JournalTrade[] = trades.map((trade) => ({
+    id: trade.id,
+    dateTimeIso: trade.dateTime.toISOString(),
+    pair: trade.pair,
+    setup: trade.setup?.name ?? '—',
+    position: trade.position,
+    riskPercent: trade.riskPercent,
+    rrRatio: trade.rrRatio,
+    followPlan: trade.followPlan,
+    isWin: trade.isWin,
+    profitPercent: trade.profitPercent,
+    mistakes: trade.mistakes.map((mistake) => mistake.name),
+    artifactBlocks: parseStoredArtifactBlocks(trade.artifact?.blocks ?? []),
+  }));
+
+  const stats = calculateStats(mappedTrades);
+
   return (
     <AppShell>
-      <JournalPage trades={sampleTrades} stats={sampleStats} />
+      <JournalPage trades={mappedTrades} stats={stats} />
     </AppShell>
   );
 }

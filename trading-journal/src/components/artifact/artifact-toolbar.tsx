@@ -6,7 +6,7 @@ export type ArtifactQuickBlockType = 'timeframe' | 'text' | 'checklist' | 'callo
 
 type ArtifactToolbarProps = {
   onAddBlock: (type: ArtifactQuickBlockType) => void;
-  onUploadFiles: (files: File[]) => void;
+  onUploadFiles: (files: File[]) => Promise<void>;
 };
 
 const quickAddBlocks: { type: ArtifactQuickBlockType; label: string }[] = [
@@ -50,7 +50,7 @@ export function ArtifactToolbar({ onAddBlock, onUploadFiles }: ArtifactToolbarPr
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             if (files.length > 0) {
-              onUploadFiles(files);
+              void onUploadFiles(files);
             }
             event.currentTarget.value = '';
           }}

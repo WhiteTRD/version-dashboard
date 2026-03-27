@@ -34,6 +34,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
           isWin: true,
           profitPercent: 1.8,
           mistakes: [],
+          artifactBlocks: [],
         },
         {
           id: 114,
@@ -47,6 +48,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
           isWin: false,
           profitPercent: -1,
           mistakes: ['Lost of context'],
+          artifactBlocks: [],
         },
       ]}
     />,
@@ -58,7 +60,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
   expect(screen.getByRole('columnheader', { name: /date & time/i })).toHaveAttribute('aria-sort', 'descending');
   expect(screen.getByRole('columnheader', { name: /trade/i })).not.toHaveAttribute('aria-sort');
 
-  fireEvent.click(screen.getByRole('button', { name: /trade/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^trade$/i }));
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('114');
   expect(screen.getByRole('columnheader', { name: /trade/i })).toHaveAttribute('aria-sort', 'ascending');
   expect(screen.getByRole('columnheader', { name: /date & time/i })).not.toHaveAttribute('aria-sort');
@@ -80,6 +82,7 @@ test('sorts mixed-width trade IDs numerically', () => {
           isWin: true,
           profitPercent: 1.8,
           mistakes: [],
+          artifactBlocks: [],
         },
         {
           id: 9,
@@ -93,6 +96,7 @@ test('sorts mixed-width trade IDs numerically', () => {
           isWin: false,
           profitPercent: -1,
           mistakes: ['Lost of context'],
+          artifactBlocks: [],
         },
         {
           id: 11,
@@ -106,12 +110,13 @@ test('sorts mixed-width trade IDs numerically', () => {
           isWin: true,
           profitPercent: 2.4,
           mistakes: [],
+          artifactBlocks: [],
         },
       ]}
     />,
   );
 
-  fireEvent.click(screen.getByRole('button', { name: /trade/i }));
+  fireEvent.click(screen.getByRole('button', { name: /^trade$/i }));
 
   const tradeRows = screen.getAllByRole('row').slice(1, 4).map((row) => row.textContent ?? '');
   expect(tradeRows[0]).toContain('9');

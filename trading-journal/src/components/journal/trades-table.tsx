@@ -1,8 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { saveArtifact } from '@/app/actions/save-artifact';
+import { TradeArtifactSheet } from '@/components/artifact/trade-artifact-sheet';
 import type { JournalTrade } from '@/components/journal/journal-page';
+import type { ArtifactBlock } from '@/lib/validation/artifact-schema';
 
 type TradesTableProps = {
   trades: JournalTrade[];
@@ -61,6 +64,14 @@ function compareValues(a: JournalTrade, b: JournalTrade, key: SortKey) {
 
 export function TradesTable({ trades }: TradesTableProps) {
   const [sortState, setSortState] = useState<SortState>({ key: 'dateTimeIso', direction: 'desc' });
+  const [artifactBlocksByTrade, setArtifactBlocksByTrade] = useState<Record<number, ArtifactBlock[]>>(() =>
+    Object.fromEntries(trades.map((trade) => [trade.id, trade.artifactBlocks])),
+  );
+  const [activeTradeId, setActiveTradeId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setArtifactBlocksByTrade(Object.fromEntries(trades.map((trade) => [trade.id, trade.artifactBlocks])));
+  }, [trades]);
 
   const sortedTrades = useMemo(() => {
     return [...trades].sort((left, right) => {
@@ -93,71 +104,114 @@ export function TradesTable({ trades }: TradesTableProps) {
     }).format(new Date(dateTimeIso));
   }
 
+  const activeTrade = trades.find((trade) => trade.id === activeTradeId);
+  const activeBlocks = activeTrade ? artifactBlocksByTrade[activeTrade.id] ?? activeTrade.artifactBlocks : [];
+
+  const handleSaveArtifact = async (tradeId: number, blocks: ArtifactBlock[]) => {
+    await saveArtifact({ tradeId, blocks });
+    setArtifactBlocksByTrade((current) => ({
+      ...current,
+      [tradeId]: blocks,
+    }));
+  };
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="min-w-[1100px] w-full border-collapse text-left">
-          <thead className="border-b border-slate-200 bg-slate-50/80">
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={column}
-                  className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
-                  aria-sort={
-                    columnSortMap[column] && sortState.key === columnSortMap[column]
-                      ? sortState.direction === 'asc'
-                        ? 'ascending'
-                        : 'descending'
-                      : undefined
-                  }
-                >
-                  {columnSortMap[column] ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSort(column)}
-                      className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition hover:text-slate-950"
-                    >
-                      <span>{column}</span>
-                      <span aria-hidden="true" className="text-[10px] leading-none">
-                        {sortState.key === columnSortMap[column] ? (sortState.direction === 'asc' ? '↑' : '↓') : '↕'}
-                      </span>
-                    </button>
-                  ) : (
-                    column
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {trades.length === 0 ? (
+    <>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-[1100px] w-full border-collapse text-left">
+            <thead className="border-b border-slate-200 bg-slate-50/80">
               <tr>
-                <td colSpan={columns.length} className="px-4 py-10 text-sm text-slate-500">
-                  No trades yet.
-                </td>
+                {columns.map((column) => (
+                  <th
+                    key={column}
+                    className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                    aria-sort={
+                      columnSortMap[column] && sortState.key === columnSortMap[column]
+                        ? sortState.direction === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : undefined
+                    }
+                  >
+                    {columnSortMap[column] ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(column)}
+                        className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition hover:text-slate-950"
+                      >
+                        <span>{column}</span>
+                        <span aria-hidden="true" className="text-[10px] leading-none">
+                          {sortState.key === columnSortMap[column] ? (sortState.direction === 'asc' ? '↑' : '↓') : '↕'}
+                        </span>
+                      </button>
+                    ) : (
+                      column
+                    )}
+                  </th>
+                ))}
               </tr>
-            ) : (
-              sortedTrades.map((trade) => (
-                <tr key={trade.id} className="border-b border-slate-100 transition hover:bg-slate-50">
-                  <td className="px-4 py-4 text-sm font-medium text-slate-950">{trade.id}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatTradeDateTime(trade.dateTimeIso)}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.pair}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.setup}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.position}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.riskPercent}%</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.rrRatio}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.followPlan ? 'Yes' : 'No'}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.isWin ? 'Yes' : 'No'}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{trade.profitPercent}%</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">
-                    {trade.mistakes.length > 0 ? trade.mistakes.join(', ') : '—'}
+            </thead>
+            <tbody>
+              {trades.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length} className="px-4 py-10 text-sm text-slate-500">
+                    No trades yet.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                sortedTrades.map((trade) => (
+                  <tr key={trade.id} className="border-b border-slate-100 transition hover:bg-slate-50">
+                    <td className="px-4 py-4 text-sm font-medium text-slate-950">
+                      <div className="flex flex-col items-start gap-1">
+                        <span>{trade.id}</span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTradeId(trade.id)}
+                          aria-label={`Open artifact for trade ${trade.id}`}
+                          className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
+                        >
+                          Artifact
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{formatTradeDateTime(trade.dateTimeIso)}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.pair}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.setup}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.position}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.riskPercent}%</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.rrRatio}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.followPlan ? 'Yes' : 'No'}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.isWin ? 'Yes' : 'No'}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.profitPercent}%</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">
+                      {trade.mistakes.length > 0 ? trade.mistakes.join(', ') : '—'}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+      {activeTrade ? (
+        <TradeArtifactSheet
+          open
+          trade={{
+            id: activeTrade.id,
+            pair: activeTrade.pair,
+            profitPercent: activeTrade.profitPercent,
+            dateTime: activeTrade.dateTimeIso,
+          }}
+          blocks={activeBlocks}
+          onOpenChange={(next) => {
+            if (!next) {
+              setActiveTradeId(null);
+            }
+          }}
+          onSave={(blocks) => handleSaveArtifact(activeTrade.id, blocks)}
+        />
+      ) : null}
+    </>
   );
 }

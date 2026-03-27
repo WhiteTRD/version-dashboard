@@ -1,4 +1,7 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { vi } from 'vitest';
 
 import { TradeArtifactSheet } from '@/components/artifact/trade-artifact-sheet';
 
@@ -40,4 +43,61 @@ test('renders checklist and gallery blocks', () => {
 
   expect(screen.getByDisplayValue('Wait for liquidity sweep')).toBeInTheDocument();
   expect(screen.getByAltText('Entry screenshot')).toBeInTheDocument();
+});
+
+test('shows a user-safe error when save fails', async () => {
+  const user = userEvent.setup();
+
+  render(
+    <TradeArtifactSheet
+      open
+      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
+      blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
+      onSave={vi.fn().mockRejectedValue(new Error('ZodError: payload.0.type invalid'))}
+    />,
+  );
+
+  await user.click(screen.getByRole('button', { name: /save artifact/i }));
+
+  expect(screen.getByText('Unable to save trade artifact. Please review block content.')).toBeInTheDocument();
+});
+
+test('supports escape close with focus management and focus trap', async () => {
+  const user = userEvent.setup();
+
+  function Harness() {
+    const [open, setOpen] = useState(false);
+
+    return (
+      <div>
+        <button type="button">Outside before</button>
+        <button type="button" onClick={() => setOpen(true)}>
+          Open artifact
+        </button>
+        <button type="button">Outside after</button>
+
+        <TradeArtifactSheet
+          open={open}
+          onOpenChange={setOpen}
+          trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
+          blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
+        />
+      </div>
+    );
+  }
+
+  render(<Harness />);
+
+  const openButton = screen.getByRole('button', { name: /open artifact/i });
+  await user.click(openButton);
+
+  const dialog = screen.getByRole('dialog');
+  expect(screen.getByRole('button', { name: /close/i })).toHaveFocus();
+
+  await user.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(dialog).toContainElement(document.activeElement as HTMLElement);
+
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(openButton).toHaveFocus();
 });

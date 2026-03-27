@@ -6,11 +6,10 @@ import StarterKit from '@tiptap/starter-kit';
 
 type TradeArtifactEditorProps = {
   value: string;
-  placeholder?: string;
   onChange: (nextValue: string) => void;
 };
 
-export function TradeArtifactEditor({ value, placeholder, onChange }: TradeArtifactEditorProps) {
+export function TradeArtifactEditor({ value, onChange }: TradeArtifactEditorProps) {
   const editor = useEditor({
     extensions: [StarterKit],
     content: value || '<p></p>',
@@ -19,7 +18,6 @@ export function TradeArtifactEditor({ value, placeholder, onChange }: TradeArtif
       attributes: {
         class:
           'min-h-24 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-slate-300',
-        'data-placeholder': placeholder ?? 'Write your notes...',
       },
     },
     onUpdate: ({ editor }) => {
