@@ -23,7 +23,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
     <TradesTable
       trades={[
         {
-          id: '115',
+          id: 115,
           dateTimeIso: '2025-01-09T09:30:00Z',
           pair: 'BTCUSDT',
           setup: 'Setup#3',
@@ -36,7 +36,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
           mistakes: [],
         },
         {
-          id: '114',
+          id: 114,
           dateTimeIso: '2025-01-06T14:15:00Z',
           pair: 'ETHUSDT',
           setup: 'Setup#2',
@@ -62,6 +62,61 @@ test('sorts the trade ledger by clicking column headers', async () => {
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('114');
   expect(screen.getByRole('columnheader', { name: /trade/i })).toHaveAttribute('aria-sort', 'ascending');
   expect(screen.getByRole('columnheader', { name: /date & time/i })).not.toHaveAttribute('aria-sort');
+});
+
+test('sorts mixed-width trade IDs numerically', () => {
+  render(
+    <TradesTable
+      trades={[
+        {
+          id: 10,
+          dateTimeIso: '2025-01-10T09:30:00Z',
+          pair: 'BTCUSDT',
+          setup: 'Setup#3',
+          position: 'LONG',
+          riskPercent: 1,
+          rrRatio: 2.2,
+          followPlan: true,
+          isWin: true,
+          profitPercent: 1.8,
+          mistakes: [],
+        },
+        {
+          id: 9,
+          dateTimeIso: '2025-01-09T09:30:00Z',
+          pair: 'ETHUSDT',
+          setup: 'Setup#2',
+          position: 'SHORT',
+          riskPercent: 1.5,
+          rrRatio: -1,
+          followPlan: false,
+          isWin: false,
+          profitPercent: -1,
+          mistakes: ['Lost of context'],
+        },
+        {
+          id: 11,
+          dateTimeIso: '2025-01-11T09:30:00Z',
+          pair: 'SOLUSDT',
+          setup: 'Setup#1',
+          position: 'LONG',
+          riskPercent: 0.5,
+          rrRatio: 3.1,
+          followPlan: true,
+          isWin: true,
+          profitPercent: 2.4,
+          mistakes: [],
+        },
+      ]}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /trade/i }));
+
+  const tradeRows = screen.getAllByRole('row').slice(1, 4).map((row) => row.textContent ?? '');
+  expect(tradeRows[0]).toContain('9');
+  expect(tradeRows[1]).toContain('10');
+  expect(tradeRows[2]).toContain('11');
 });
 
 test('formats quick stats with domain-specific units', () => {

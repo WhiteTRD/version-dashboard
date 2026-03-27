@@ -3,7 +3,7 @@ import { JournalPage } from '@/components/journal/journal-page';
 
 const sampleTrades = [
   {
-    id: '115',
+    id: 115,
     dateTimeIso: '2025-01-09T09:30:00Z',
     pair: 'BTCUSDT',
     setup: 'Setup#3',
@@ -16,7 +16,7 @@ const sampleTrades = [
     mistakes: ['Lost of context'],
   },
   {
-    id: '114',
+    id: 114,
     dateTimeIso: '2025-01-06T14:15:00Z',
     pair: 'BTCUSDT',
     setup: 'Setup#3',

@@ -3,7 +3,7 @@ import { QuickStatsStrip } from '@/components/journal/quick-stats-strip';
 import { TradesTable } from '@/components/journal/trades-table';
 
 export type JournalTrade = {
-  id: string;
+  id: number;
   dateTimeIso: string;
   pair: string;
   setup: string;

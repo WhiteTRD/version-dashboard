@@ -32,6 +32,10 @@ const columnSortMap: Record<string, SortKey | null> = {
 };
 
 function compareValues(a: JournalTrade, b: JournalTrade, key: SortKey) {
+  if (key === 'id') {
+    return a.id - b.id;
+  }
+
   if (key === 'position') {
     return a.position === b.position ? 0 : a.position === 'LONG' ? -1 : 1;
   }
