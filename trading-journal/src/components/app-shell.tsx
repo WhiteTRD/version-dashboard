@@ -1,22 +1,51 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+
+const routes = [
+  { href: '/journal', label: 'Blotter' },
+  { href: '/analytics', label: 'Analytics' },
+  { href: '/setups', label: 'Review' },
+  { href: '/positions', label: 'Positions' },
+] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#f5f6f8] text-slate-950">
-      <header className="border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-6 py-4">
-          <div className="text-lg font-semibold tracking-tight">Trading Journal</div>
-          <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
-            <a href="/journal" className="text-slate-950">
-              Journal
-            </a>
-            <a href="/analytics">Analytics</a>
-            <a href="/setups">Setups</a>
-            <a href="/positions">Positions</a>
+    <div className="terminal-desk">
+      <div className="terminal-shell">
+        <aside className="terminal-rail">
+          <div className="terminal-rail__brand">
+            <p className="terminal-kicker">Desk console</p>
+            <p className="terminal-rail__title">Trading Journal</p>
+            <p className="terminal-rail__meta">Session-linked execution log</p>
+          </div>
+
+          <nav aria-label="Primary navigation" className="terminal-nav">
+            {routes.map((route) => (
+              <Link key={route.href} href={route.href} className="terminal-nav__link">
+                <span>{route.label}</span>
+                <span className="terminal-nav__glyph" aria-hidden="true">
+                  →
+                </span>
+              </Link>
+            ))}
           </nav>
+        </aside>
+
+        <div className="terminal-workspace">
+          <header aria-label="Terminal status bar" className="terminal-status-bar">
+            <div className="terminal-status-bar__group">
+              <span className="terminal-status-pill">LIVE</span>
+              <span className="terminal-status-copy">Trading desk online</span>
+            </div>
+            <div className="terminal-status-bar__group terminal-status-bar__group--right">
+              <span className="terminal-status-copy">Terminal chrome</span>
+              <span className="terminal-status-pill terminal-status-pill--muted">SYNCED</span>
+            </div>
+          </header>
+
+          <main className="terminal-viewport">{children}</main>
         </div>
-      </header>
-      <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+      </div>
     </div>
   );
 }
