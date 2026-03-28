@@ -31,7 +31,7 @@ export async function saveTrade(input: unknown) {
 
     const commonData = {
       dateTime: new Date(trade.dateTimeIso),
-      pair: trade.pair.trim(),
+      pair: trade.pair.trim().toUpperCase(),
       position: trade.position,
       riskPercent: trade.riskPercent,
       rrRatio: trade.rrRatio,

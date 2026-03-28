@@ -75,3 +75,26 @@ test('replaces edit-mode mistakes instead of appending stale joins', async () =>
     }),
   );
 });
+
+test('normalizes pair casing before persisting trade writes', async () => {
+  await saveTrade({
+    dateTimeIso: new Date(2026, 2, 27, 9, 30).toISOString(),
+    pair: 'btcusdt',
+    setup: '',
+    position: 'LONG',
+    riskPercent: 1,
+    rrRatio: 2.2,
+    followPlan: false,
+    isWin: false,
+    profitPercent: 0,
+    mistakes: [],
+  });
+
+  expect(mocks.tradeCreate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        pair: 'BTCUSDT',
+      }),
+    }),
+  );
+});
