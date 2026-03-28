@@ -13,6 +13,11 @@ enum TradePosition {
   SHORT
 }
 
+enum PairMarketType {
+  FX
+  CRYPTO
+}
+
 model Trade {
   id            Int            @id @default(autoincrement())
   dateTime      DateTime
@@ -32,6 +37,14 @@ model Trade {
 
   @@index([setupId])
   @@index([position])
+}
+
+model Pair {
+  id         Int            @id @default(autoincrement())
+  symbol     String         @unique
+  marketType PairMarketType @default(FX)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
 }
 
 model TradeArtifact {
