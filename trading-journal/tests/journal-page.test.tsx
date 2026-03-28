@@ -142,7 +142,12 @@ test('formats quick stats with domain-specific units', () => {
 test('renders the blotter workspace skeleton landmarks', () => {
   render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
 
+  expect(screen.getByRole('region', { name: /journal workspace/i })).toHaveClass(
+    'grid',
+    'lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.95fr)]',
+  );
   expect(screen.getByRole('region', { name: /command bar/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /command bar/i })).toHaveClass('sticky', 'top-4', 'z-20');
   expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
   expect(screen.getByText(/inspector placeholder/i)).toBeInTheDocument();

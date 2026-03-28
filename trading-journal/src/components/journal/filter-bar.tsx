@@ -14,7 +14,7 @@ export function FilterBar() {
     <>
       <section
         aria-label="Command bar"
-        className="rounded-2xl border border-emerald-400/10 bg-[rgba(8,12,18,0.86)] p-3 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]"
+        className="sticky top-4 z-20 rounded-2xl border border-emerald-400/10 bg-[rgba(8,12,18,0.92)] p-3 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset] backdrop-blur-sm"
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-1 inline-flex items-center rounded-full border border-emerald-400/20 bg-emerald-400/8 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200/80">

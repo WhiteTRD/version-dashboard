@@ -39,7 +39,12 @@ test('loads journal data from the repository and exposes artifact open affordanc
   render(page);
 
   expect(mocks.listTrades).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('region', { name: /journal workspace/i })).toHaveClass(
+    'grid',
+    'lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.95fr)]',
+  );
   expect(screen.getByRole('region', { name: /command bar/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /command bar/i })).toHaveClass('sticky', 'top-4', 'z-20');
   expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
   expect(screen.getByText('BTCUSDT')).toBeInTheDocument();
