@@ -274,7 +274,7 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Trade review canvas"
+        aria-labelledby="trade-artifact-sheet-title"
         className="flex h-full w-full flex-col overflow-hidden rounded-[32px] border border-slate-800 bg-slate-950/90 shadow-[0_30px_120px_rgba(2,6,23,0.65)]"
       >
         <header className="border-b border-slate-800 bg-slate-950/95 px-5 py-4 sm:px-8">
@@ -393,6 +393,7 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving || !onSave}
+                    aria-label="Save artifact from workspace"
                     className="rounded-full border border-cyan-400/50 bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500"
                   >
                     {isSaving ? 'Saving…' : 'Save artifact'}

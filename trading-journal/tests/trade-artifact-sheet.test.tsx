@@ -14,7 +14,7 @@ test('renders the full-screen review canvas shell with metadata rail and review 
     />,
   );
 
-  const dialog = screen.getByRole('dialog', { name: /trade review canvas/i });
+  const dialog = screen.getByRole('dialog', { name: 'BTCUSDT' });
   const metadataRail = within(dialog).getByLabelText(/trade review metadata/i);
   const reviewWorkspace = within(dialog).getByLabelText(/trade review workspace/i);
 
@@ -22,7 +22,7 @@ test('renders the full-screen review canvas shell with metadata rail and review 
   expect(within(metadataRail).getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
   expect(within(metadataRail).getByText(/p&l/i)).toBeInTheDocument();
   expect(within(metadataRail).getByText('HTF')).toBeInTheDocument();
-  expect(within(reviewWorkspace).getAllByRole('button', { name: /save artifact/i }).length).toBeGreaterThan(0);
+  expect(within(reviewWorkspace).getByRole('button', { name: /save artifact from workspace/i })).toBeInTheDocument();
   expect(within(reviewWorkspace).getByText(/build the review with timeframe context/i)).toBeInTheDocument();
 });
 
@@ -65,7 +65,7 @@ test('shows a user-safe error when save fails', async () => {
     />,
   );
 
-  await user.click(screen.getAllByRole('button', { name: /save artifact/i })[0]);
+  await user.click(screen.getByRole('button', { name: 'Save artifact' }));
 
   expect(screen.getByText('Unable to save trade artifact. Please review block content.')).toBeInTheDocument();
 });
@@ -88,7 +88,8 @@ test('supports explicit close and save controls inside the review header', async
   await user.click(screen.getByRole('button', { name: /close review/i }));
   expect(onOpenChange).toHaveBeenCalledWith(false);
 
-  await user.click(screen.getAllByRole('button', { name: /save artifact/i })[0]);
+  await user.click(screen.getByRole('button', { name: 'Save artifact' }));
+  expect(screen.getByRole('button', { name: /save artifact from workspace/i })).toBeInTheDocument();
   expect(onSave).toHaveBeenCalledWith([{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]);
 });
 

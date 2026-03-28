@@ -46,7 +46,7 @@ test('opens review from explicit affordances and saves through server action', a
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: /open review for trade 115/i }));
-  expect(await screen.findByRole('dialog', { name: /trade review canvas/i })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'BTCUSDT' })).toBeInTheDocument();
   expect(screen.getByLabelText(/trade review metadata/i)).toBeInTheDocument();
   expect(screen.getByLabelText(/trade review workspace/i)).toBeInTheDocument();
   expect(screen.getAllByRole('heading', { name: 'BTCUSDT' }).length).toBeGreaterThan(0);
@@ -56,11 +56,11 @@ test('opens review from explicit affordances and saves through server action', a
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
   await user.click(screen.getByRole('button', { name: /open artifact for trade 115/i }));
-  expect(await screen.findByRole('dialog', { name: /trade review canvas/i })).toBeInTheDocument();
+  expect(await screen.findByRole('dialog', { name: 'BTCUSDT' })).toBeInTheDocument();
   expect(screen.getAllByRole('heading', { name: 'BTCUSDT' }).length).toBeGreaterThan(0);
   expect(screen.getAllByText('HTF').length).toBeGreaterThan(0);
 
-  await user.click(screen.getAllByRole('button', { name: /save artifact/i })[0]);
+  await user.click(screen.getByRole('button', { name: 'Save artifact' }));
 
   await waitFor(() => expect(mocks.saveArtifact).toHaveBeenCalled());
   expect(mocks.saveArtifact).toHaveBeenCalledWith({
