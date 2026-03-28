@@ -11,6 +11,9 @@ test('submits the required quick-entry fields', async () => {
 
   render(<TradeFormDialog open onSubmit={onSubmit} />);
 
+  expect(screen.getByRole('region', { name: /quick trade entry/i })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
   await user.type(screen.getByLabelText('Date & Time'), '2026-03-27 09:30');
   await user.type(screen.getByLabelText('Pair'), 'BTCUSDT');
   await user.click(screen.getByLabelText('Long'));
@@ -30,7 +33,7 @@ test('submits the required quick-entry fields', async () => {
   );
 });
 
-test('prefills edit mode and exposes dialog semantics', () => {
+test('prefills edit mode and exposes docked panel semantics', () => {
   render(
     <TradeFormDialog
       open
@@ -52,7 +55,8 @@ test('prefills edit mode and exposes dialog semantics', () => {
     />,
   );
 
-  expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+  expect(screen.getByRole('region', { name: /quick trade entry/i })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Date & Time')).toHaveValue(formatDateTimeInput(new Date(2026, 2, 27, 9, 30).toISOString()));
   expect(screen.getByDisplayValue('ETHUSDT')).toBeInTheDocument();
   expect(screen.getByDisplayValue('Setup#2')).toBeInTheDocument();

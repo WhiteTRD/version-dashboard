@@ -34,7 +34,7 @@ const txMock = {
 };
 
 import { saveTrade } from '@/app/actions/save-trade';
-import { TradeFormDialog } from '@/components/journal/trade-form-dialog';
+import { JournalPage } from '@/components/journal/journal-page';
 
 beforeEach(() => {
   mocks.revalidatePath.mockReset();
@@ -49,10 +49,15 @@ beforeEach(() => {
   mocks.mistakeUpsert.mockResolvedValue({ id: 11, name: 'Mistake#1' });
 });
 
-test('dialog submit payload matches the server action contract end to end', async () => {
+test('docked panel submit payload matches the server action contract end to end', async () => {
   const user = userEvent.setup();
 
-  render(<TradeFormDialog open onSubmit={saveTrade} />);
+  render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
+
+  await user.click(screen.getByRole('button', { name: /\+ new trade/i }));
+
+  expect(screen.getByRole('region', { name: /quick trade entry/i })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
   await user.type(screen.getByLabelText('Date & Time'), '2026-03-27 09:30');
   await user.type(screen.getByLabelText('Pair'), 'BTCUSDT');

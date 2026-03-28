@@ -3,9 +3,11 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
 import { saveArtifact } from '@/app/actions/save-artifact';
+import { saveTrade } from '@/app/actions/save-trade';
 import { FilterBar } from '@/components/journal/filter-bar';
 import { QuickStatsStrip } from '@/components/journal/quick-stats-strip';
 import { TradeInspector } from '@/components/journal/trade-inspector';
+import { TradeFormDialog } from '@/components/journal/trade-form-dialog';
 import { TradesTable } from '@/components/journal/trades-table';
 import type { ArtifactBlock } from '@/lib/validation/artifact-schema';
 
@@ -45,6 +47,7 @@ const LazyTradeArtifactSheet = lazy(async () => {
 export function JournalPage({ trades, stats }: JournalPageProps) {
   const [selectedTradeId, setSelectedTradeId] = useState<number | null>(null);
   const [artifactTradeId, setArtifactTradeId] = useState<number | null>(null);
+  const [isTradeEntryOpen, setIsTradeEntryOpen] = useState(false);
   const [artifactBlocksByTrade, setArtifactBlocksByTrade] = useState<Record<number, ArtifactBlock[]>>(() =>
     Object.fromEntries(trades.map((trade) => [trade.id, trade.artifactBlocks])),
   );
@@ -112,8 +115,14 @@ export function JournalPage({ trades, stats }: JournalPageProps) {
       </header>
 
       <div className="lg:col-span-2">
-        <FilterBar />
+        <FilterBar onCreateTrade={() => setIsTradeEntryOpen(true)} />
       </div>
+
+      {isTradeEntryOpen ? (
+        <div className="lg:col-span-2">
+          <TradeFormDialog open={isTradeEntryOpen} onOpenChange={setIsTradeEntryOpen} onSubmit={saveTrade} />
+        </div>
+      ) : null}
 
       <section aria-label="Trade blotter" className="grid gap-4">
         <QuickStatsStrip stats={stats} />
