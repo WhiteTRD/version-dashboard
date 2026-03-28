@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { vi } from 'vitest';
 
 import { TradeArtifactSheet } from '@/components/artifact/trade-artifact-sheet';
 
-test('renders a trade artifact with freeform blocks and timeframe chips', () => {
+test('renders the full-screen review canvas shell with metadata rail and review workspace', () => {
   render(
     <TradeArtifactSheet
       open
@@ -14,8 +14,16 @@ test('renders a trade artifact with freeform blocks and timeframe chips', () => 
     />,
   );
 
-  expect(screen.getByText('BTCUSDT')).toBeInTheDocument();
-  expect(screen.getByText('HTF')).toBeInTheDocument();
+  const dialog = screen.getByRole('dialog', { name: /trade review canvas/i });
+  const metadataRail = within(dialog).getByLabelText(/trade review metadata/i);
+  const reviewWorkspace = within(dialog).getByLabelText(/trade review workspace/i);
+
+  expect(within(dialog).getByText(/trade review canvas/i)).toBeInTheDocument();
+  expect(within(metadataRail).getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
+  expect(within(metadataRail).getByText(/p&l/i)).toBeInTheDocument();
+  expect(within(metadataRail).getByText('HTF')).toBeInTheDocument();
+  expect(within(reviewWorkspace).getAllByRole('button', { name: /save artifact/i }).length).toBeGreaterThan(0);
+  expect(within(reviewWorkspace).getByText(/build the review with timeframe context/i)).toBeInTheDocument();
 });
 
 test('renders checklist and gallery blocks', () => {
@@ -57,9 +65,31 @@ test('shows a user-safe error when save fails', async () => {
     />,
   );
 
-  await user.click(screen.getByRole('button', { name: /save artifact/i }));
+  await user.click(screen.getAllByRole('button', { name: /save artifact/i })[0]);
 
   expect(screen.getByText('Unable to save trade artifact. Please review block content.')).toBeInTheDocument();
+});
+
+test('supports explicit close and save controls inside the review header', async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const onOpenChange = vi.fn();
+
+  render(
+    <TradeArtifactSheet
+      open
+      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
+      blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
+      onSave={onSave}
+      onOpenChange={onOpenChange}
+    />,
+  );
+
+  await user.click(screen.getByRole('button', { name: /close review/i }));
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+
+  await user.click(screen.getAllByRole('button', { name: /save artifact/i })[0]);
+  expect(onSave).toHaveBeenCalledWith([{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]);
 });
 
 test('supports escape close with focus management and focus trap', async () => {

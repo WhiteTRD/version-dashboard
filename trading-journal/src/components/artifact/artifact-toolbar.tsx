@@ -22,25 +22,34 @@ export function ArtifactToolbar({ onAddBlock, onUploadFiles }: ArtifactToolbarPr
   const uploadRef = useRef<HTMLInputElement | null>(null);
 
   return (
-    <div className="sticky top-[93px] z-20 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+    <section
+      aria-label="Review tools"
+      className="sticky top-0 z-20 rounded-[28px] border border-slate-800 bg-slate-950/95 p-4 shadow-[0_24px_80px_rgba(15,23,42,0.35)] backdrop-blur"
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-cyan-300/75">Review tools</p>
+          <p className="text-sm text-slate-400">Shape the narrative with notes, structure, and screenshots.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => uploadRef.current?.click()}
+          className="rounded-full border border-cyan-500/40 bg-cyan-500/12 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-100 transition hover:border-cyan-400/60 hover:bg-cyan-500/18"
+        >
+          Upload image
+        </button>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {quickAddBlocks.map((option) => (
           <button
             key={option.type}
             type="button"
             onClick={() => onAddBlock(option.type)}
-            className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+            className="rounded-full border border-slate-700 bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-900 hover:text-white"
           >
             + {option.label}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => uploadRef.current?.click()}
-          className="rounded-full bg-slate-950 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-slate-800"
-        >
-          Upload image
-        </button>
         <input
           ref={uploadRef}
           type="file"
@@ -56,6 +65,6 @@ export function ArtifactToolbar({ onAddBlock, onUploadFiles }: ArtifactToolbarPr
           }}
         />
       </div>
-    </div>
+    </section>
   );
 }
