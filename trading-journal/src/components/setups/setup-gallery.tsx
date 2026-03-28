@@ -49,6 +49,19 @@ const toDraft = (setup: SetupGalleryItem): SetupDraft => ({
   coverImage: setup.coverImage ?? '',
 });
 
+const resolveNullableStringField = (
+  record: { description?: unknown; coverImage?: unknown },
+  key: 'description' | 'coverImage',
+  fallback: string | null,
+) => {
+  if (!(key in record)) {
+    return fallback;
+  }
+
+  const value = record[key];
+  return typeof value === 'string' || value === null ? value : fallback;
+};
+
 export function SetupGallery({ setups, onSubmit }: SetupGalleryProps) {
   const [items, setItems] = useState(() => sortSetups(setups));
   const [selectedSetupId, setSelectedSetupId] = useState<number | null>(setups[0]?.setupId ?? null);
@@ -91,19 +104,19 @@ export function SetupGallery({ setups, onSubmit }: SetupGalleryProps) {
         'name' in savedSetup &&
         typeof savedSetup.name === 'string'
       ) {
+        const savedSetupRecord = savedSetup as {
+          id: number;
+          name: string;
+          description?: unknown;
+          coverImage?: unknown;
+        };
         const existingSetup = items.find((setup) => setup.setupId === savedSetup.id);
         const nextSetup: SetupGalleryItem = {
-          id: String(savedSetup.id),
-          setupId: savedSetup.id,
-          name: savedSetup.name,
-          description:
-            'description' in savedSetup && typeof savedSetup.description === 'string'
-              ? savedSetup.description
-              : existingSetup?.description ?? null,
-          coverImage:
-            'coverImage' in savedSetup && typeof savedSetup.coverImage === 'string'
-              ? savedSetup.coverImage
-              : existingSetup?.coverImage ?? null,
+          id: String(savedSetupRecord.id),
+          setupId: savedSetupRecord.id,
+          name: savedSetupRecord.name,
+          description: resolveNullableStringField(savedSetupRecord, 'description', existingSetup?.description ?? null),
+          coverImage: resolveNullableStringField(savedSetupRecord, 'coverImage', existingSetup?.coverImage ?? null),
           tradeCount: existingSetup?.tradeCount ?? 0,
           winRate: existingSetup?.winRate ?? 0,
           avgRR: existingSetup?.avgRR ?? 0,

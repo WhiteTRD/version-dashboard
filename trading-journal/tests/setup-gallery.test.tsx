@@ -101,6 +101,43 @@ test('selects an existing setup and submits an update from the detail editor', a
   });
 });
 
+test('keeps cleared optional setup fields empty after an update response returns nulls', async () => {
+  const user = userEvent.setup();
+  const onSubmit = vi.fn().mockResolvedValue({
+    id: 1,
+    name: 'Breakout',
+    description: null,
+    coverImage: null,
+  });
+
+  render(
+    <SetupGallery
+      setups={[
+        {
+          id: 's1',
+          setupId: 1,
+          name: 'Breakout',
+          description: 'Trend continuation',
+          coverImage: 'https://cdn.example.com/breakout.png',
+          tradeCount: 3,
+          winRate: 66.7,
+          avgRR: 1.25,
+          netProfitPercent: 2.4,
+          followPlanRate: 100,
+        },
+      ]}
+      onSubmit={onSubmit}
+    />,
+  );
+
+  await user.clear(screen.getByLabelText('Description'));
+  await user.clear(screen.getByLabelText('Cover image'));
+  await user.click(screen.getByRole('button', { name: 'Update setup' }));
+
+  expect(screen.getByLabelText('Description')).toHaveValue('');
+  expect(screen.getByLabelText('Cover image')).toHaveValue('');
+});
+
 test('resets the editor for a new setup and submits without an id', async () => {
   const user = userEvent.setup();
   const onSubmit = vi.fn();
