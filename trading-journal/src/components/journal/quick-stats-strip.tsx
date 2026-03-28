@@ -30,15 +30,18 @@ function formatStatValue(label: string, value: number) {
 
 export function QuickStatsStrip({ stats }: QuickStatsStripProps) {
   return (
-    <div className="grid gap-3 md:grid-cols-5">
+    <section
+      aria-label="Quick stats"
+      className="grid gap-3 rounded-2xl border border-emerald-400/10 bg-[rgba(8,12,18,0.7)] p-3 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset] sm:grid-cols-2 xl:grid-cols-5"
+    >
       {statItems.map((item) => (
-        <article key={item.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{item.label}</p>
-          <div className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">
+        <article key={item.label} className="rounded-xl border border-slate-700/70 bg-slate-950/65 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">{item.label}</p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-50">
             {formatStatValue(item.label, stats[item.key])}
           </div>
         </article>
       ))}
-    </div>
+    </section>
   );
 }

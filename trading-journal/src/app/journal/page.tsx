@@ -39,9 +39,11 @@ export default async function JournalRoutePage() {
 
   const stats = calculateStats(mappedTrades);
 
-  return (
+  const page = (
     <AppShell>
       <JournalPage trades={mappedTrades} stats={stats} />
     </AppShell>
   );
+
+  return page;
 }

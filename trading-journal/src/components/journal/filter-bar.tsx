@@ -12,13 +12,19 @@ export function FilterBar() {
 
   return (
     <>
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3">
+      <section
+        aria-label="Command bar"
+        className="rounded-2xl border border-emerald-400/10 bg-[rgba(8,12,18,0.86)] p-3 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 inline-flex items-center rounded-full border border-emerald-400/20 bg-emerald-400/8 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200/80">
+            Command bar
+          </span>
           {filters.map((filter) => (
             <button
               key={filter}
               type="button"
-              className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100"
+              className="rounded-full border border-slate-700/80 bg-slate-900/70 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-emerald-300/40 hover:bg-slate-800 hover:text-slate-50"
             >
               {filter}
             </button>
@@ -26,12 +32,12 @@ export function FilterBar() {
           <button
             type="button"
             onClick={() => setIsDialogOpen(true)}
-            className="rounded-full bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
+            className="rounded-full border border-emerald-300/30 bg-emerald-300/12 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-300/18 hover:text-white"
           >
             + New Trade
           </button>
         </div>
-      </div>
+      </section>
 
       <TradeFormDialog
         open={isDialogOpen}

@@ -138,3 +138,12 @@ test('formats quick stats with domain-specific units', () => {
   expect(screen.getByText('+12.3%')).toBeInTheDocument();
   expect(screen.getByText('75.0%')).toBeInTheDocument();
 });
+
+test('renders the blotter workspace skeleton landmarks', () => {
+  render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
+
+  expect(screen.getByRole('region', { name: /command bar/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
+  expect(screen.getByText(/inspector placeholder/i)).toBeInTheDocument();
+});

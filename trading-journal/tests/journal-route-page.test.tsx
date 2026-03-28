@@ -39,6 +39,9 @@ test('loads journal data from the repository and exposes artifact open affordanc
   render(page);
 
   expect(mocks.listTrades).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('region', { name: /command bar/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
   expect(screen.getByText('BTCUSDT')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /open artifact for trade 115/i })).toBeInTheDocument();
 });
