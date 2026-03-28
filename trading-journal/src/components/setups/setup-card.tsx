@@ -1,26 +1,30 @@
-type SetupCardProps = {
-  setup: {
-    id: string;
-    name: string;
-    description?: string | null;
-    coverImage?: string | null;
-    tradeCount?: number;
-    winRate?: number;
-    avgRR?: number;
-    netProfitPercent?: number;
-    followPlanRate?: number;
-  };
+type SetupCardItem = {
+  name: string;
+  description?: string | null;
+  coverImage?: string | null;
+  tradeCount?: number;
+  netProfitPercent?: number;
 };
 
-const formatPercent = (value: number) => `${value.toFixed(1)}%`;
+type SetupCardProps = {
+  setup: SetupCardItem | null;
+};
+
+const formatNetProfit = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`;
 
 export function SetupCard({ setup }: SetupCardProps) {
-  const tradeCount = setup.tradeCount ?? 0;
-  const winRate = setup.winRate ?? 0;
-  const avgRR = setup.avgRR ?? 0;
-  const netProfitPercent = setup.netProfitPercent ?? 0;
-  const followPlanRate = setup.followPlanRate ?? 0;
-  const hasCoverImage = Boolean(setup.coverImage);
+  if (!setup) {
+    return (
+      <article className="rounded-2xl border border-dashed border-white/10 bg-white/[0.03] p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Selected setup</p>
+        <p className="mt-3 text-lg font-semibold tracking-tight text-slate-100">New setup draft</p>
+        <p className="mt-2 text-sm leading-6 text-slate-400">
+          Draft a new playbook entry and save it to the registry. Derived metrics will populate after trades are linked.
+        </p>
+      </article>
+    );
+  }
+
   const previewLabel = setup.name
     .split(/\s+/)
     .filter(Boolean)
@@ -29,42 +33,31 @@ export function SetupCard({ setup }: SetupCardProps) {
     .join('');
 
   return (
-    <article className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow">
-      <div
-        className={`flex h-24 items-end justify-between rounded-xl p-3 text-slate-700 ${
-          hasCoverImage ? 'bg-cover bg-center' : 'bg-gradient-to-br from-cyan-100 via-sky-100 to-indigo-100'
-        }`}
-        style={setup.coverImage ? { backgroundImage: `url(${setup.coverImage})` } : undefined}
-      >
-        <span className="text-xs font-semibold uppercase tracking-[0.22em]">Preview</span>
-        <span className="text-lg font-semibold tracking-tight">{previewLabel || 'S'}</span>
-      </div>
-      <h3 className="mt-4 text-lg font-semibold tracking-tight text-slate-950">{setup.name}</h3>
-      {setup.description ? <p className="mt-1 text-sm text-slate-600">{setup.description}</p> : null}
-      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Trades</p>
-          <p className="mt-1 text-base font-semibold text-slate-900">{tradeCount}</p>
+    <article className="rounded-2xl border border-white/10 bg-[rgba(15,21,32,0.92)] p-4">
+      <div className="flex items-start gap-4">
+        <div
+          className={`flex h-20 w-20 shrink-0 items-end justify-between rounded-2xl border border-white/10 p-3 text-slate-100 ${
+            setup.coverImage ? 'bg-cover bg-center' : 'bg-[linear-gradient(160deg,rgba(143,255,208,0.16),rgba(64,153,255,0.05))]'
+          }`}
+          style={setup.coverImage ? { backgroundImage: `url(${setup.coverImage})` } : undefined}
+        >
+          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-300">Deck</span>
+          <span className="text-base font-semibold tracking-tight">{previewLabel || 'S'}</span>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Win rate</p>
-          <p className="mt-1 text-base font-semibold text-slate-900">{formatPercent(winRate)}</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Avg RR</p>
-          <p className="mt-1 text-base font-semibold text-slate-900">{avgRR.toFixed(2)}R</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Net %</p>
-          <p className="mt-1 text-base font-semibold text-slate-900">
-            {netProfitPercent >= 0 ? '+' : ''}
-            {formatPercent(netProfitPercent)}
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Selected setup</p>
+          <h3 className="text-lg font-semibold tracking-tight text-slate-50">{setup.name}</h3>
+          <p className="text-sm leading-6 text-slate-400">
+            {setup.description?.trim() ? setup.description : 'Description pending. Use the editor fields below to document the setup.'}
           </p>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">{setup.tradeCount ?? 0} trades</span>
+            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1">
+              Net {formatNetProfit(setup.netProfitPercent ?? 0)}
+            </span>
+          </div>
         </div>
       </div>
-      <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
-        Follow-plan {formatPercent(followPlanRate)}
-      </p>
     </article>
   );
 }

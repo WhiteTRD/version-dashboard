@@ -60,3 +60,21 @@ export async function createSetup(input: {
     },
   });
 }
+
+export async function updateSetup(
+  id: number,
+  input: {
+    name: string;
+    description?: string | null;
+    coverImage?: string | null;
+  },
+) {
+  return db.setup.update({
+    where: { id },
+    data: {
+      name: input.name,
+      description: input.description ?? null,
+      coverImage: input.coverImage ?? null,
+    },
+  });
+}

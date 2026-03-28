@@ -1,18 +1,24 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   listSetupSummaries: vi.fn(),
+  saveSetup: vi.fn(),
 }));
 
 vi.mock('@/lib/repositories/setups-repository', () => ({
   listSetupSummaries: mocks.listSetupSummaries,
 }));
 
+vi.mock('@/app/actions/save-setup', () => ({
+  saveSetup: mocks.saveSetup,
+}));
+
 import SetupsRoutePage from '@/app/setups/page';
 
 beforeEach(() => {
   mocks.listSetupSummaries.mockReset();
+  mocks.saveSetup.mockReset();
   mocks.listSetupSummaries.mockResolvedValue([
     {
       id: 's1',
@@ -34,10 +40,11 @@ test('loads setup summaries from repository and renders them in the setups works
   render(page);
 
   expect(mocks.listSetupSummaries).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('Setup#Edge')).toBeInTheDocument();
-  expect(screen.getByText('Edge-based continuation')).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
-  expect(screen.getByRole('table', { name: 'Setup stats table' })).toBeInTheDocument();
-  expect(screen.getByText('75.0%')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Setups registry' })).toBeInTheDocument();
+  expect(screen.getByRole('list', { name: 'Setup registry' })).toBeInTheDocument();
+  expect(screen.getByDisplayValue('Setup#Edge')).toBeInTheDocument();
+  const statsTable = screen.getByRole('table', { name: 'Selected setup stats' });
+  expect(statsTable).toBeInTheDocument();
+  expect(within(statsTable).getByText('75.0%')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'New setup' })).toBeInTheDocument();
 });

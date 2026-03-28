@@ -3,8 +3,9 @@ import Link from 'next/link';
 
 const routes = [
   { href: '/journal', label: 'Blotter' },
+  { href: '/pairs', label: 'Pairs' },
   { href: '/analytics', label: 'Analytics' },
-  { href: '/setups', label: 'Review' },
+  { href: '/setups', label: 'Setups' },
   { href: '/positions', label: 'Positions' },
 ] as const;
 
