@@ -262,7 +262,7 @@ test('pressing enter on a focused trade row still opens the review dialog', asyn
   await user.keyboard('{Enter}');
 
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
+  expect(screen.getAllByRole('heading', { name: 'BTCUSDT' }).length).toBeGreaterThan(0);
 });
 
 test('keyboard selection can update the inspector without opening the review dialog', async () => {

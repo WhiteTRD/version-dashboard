@@ -8,7 +8,7 @@ export default defineConfig({
     timeout: 5_000,
   },
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: 'http://localhost:4174',
     trace: 'on-first-retry',
   },
   projects: [
@@ -20,9 +20,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm exec prisma db push --skip-generate && pnpm dev --port 4173',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    command: 'pnpm exec prisma db push --skip-generate && pnpm dev --port 4174',
+    url: 'http://localhost:4174',
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });
