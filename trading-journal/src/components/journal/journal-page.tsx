@@ -1,5 +1,11 @@
+'use client';
+
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+
+import { saveArtifact } from '@/app/actions/save-artifact';
 import { FilterBar } from '@/components/journal/filter-bar';
 import { QuickStatsStrip } from '@/components/journal/quick-stats-strip';
+import { TradeInspector } from '@/components/journal/trade-inspector';
 import { TradesTable } from '@/components/journal/trades-table';
 import type { ArtifactBlock } from '@/lib/validation/artifact-schema';
 
@@ -31,7 +37,62 @@ type JournalPageProps = {
   stats: JournalStats;
 };
 
+const LazyTradeArtifactSheet = lazy(async () => {
+  const module = await import('@/components/artifact/trade-artifact-sheet');
+  return { default: module.TradeArtifactSheet };
+});
+
 export function JournalPage({ trades, stats }: JournalPageProps) {
+  const [selectedTradeId, setSelectedTradeId] = useState<number | null>(null);
+  const [artifactTradeId, setArtifactTradeId] = useState<number | null>(null);
+  const [artifactBlocksByTrade, setArtifactBlocksByTrade] = useState<Record<number, ArtifactBlock[]>>(() =>
+    Object.fromEntries(trades.map((trade) => [trade.id, trade.artifactBlocks])),
+  );
+
+  useEffect(() => {
+    setArtifactBlocksByTrade(Object.fromEntries(trades.map((trade) => [trade.id, trade.artifactBlocks])));
+  }, [trades]);
+
+  useEffect(() => {
+    if (selectedTradeId !== null && !trades.some((trade) => trade.id === selectedTradeId)) {
+      setSelectedTradeId(null);
+    }
+
+    if (artifactTradeId !== null && !trades.some((trade) => trade.id === artifactTradeId)) {
+      setArtifactTradeId(null);
+    }
+  }, [artifactTradeId, selectedTradeId, trades]);
+
+  const selectedTrade = useMemo(
+    () => trades.find((trade) => trade.id === selectedTradeId) ?? null,
+    [selectedTradeId, trades],
+  );
+  const artifactTrade = useMemo(
+    () => trades.find((trade) => trade.id === artifactTradeId) ?? null,
+    [artifactTradeId, trades],
+  );
+  const selectedArtifactBlockCount = selectedTrade
+    ? (artifactBlocksByTrade[selectedTrade.id] ?? selectedTrade.artifactBlocks).length
+    : 0;
+  const artifactBlocks = artifactTrade ? artifactBlocksByTrade[artifactTrade.id] ?? artifactTrade.artifactBlocks : [];
+
+  const handleSelectTrade = (tradeId: number) => {
+    setSelectedTradeId(tradeId);
+  };
+
+  const handleOpenArtifact = (tradeId: number) => {
+    setSelectedTradeId(tradeId);
+    setArtifactTradeId(tradeId);
+  };
+
+  const handleSaveArtifact = async (tradeId: number, blocks: ArtifactBlock[]) => {
+    await saveArtifact({ tradeId, blocks });
+    setArtifactBlocksByTrade((current) => ({
+      ...current,
+      [tradeId]: blocks,
+    }));
+  };
+
   return (
     <section
       aria-label="Journal workspace"
@@ -56,24 +117,40 @@ export function JournalPage({ trades, stats }: JournalPageProps) {
 
       <section aria-label="Trade blotter" className="grid gap-4">
         <QuickStatsStrip stats={stats} />
-        <TradesTable trades={trades} />
+        <TradesTable
+          trades={trades}
+          selectedTradeId={selectedTradeId}
+          onSelectTrade={handleSelectTrade}
+          onOpenArtifact={handleOpenArtifact}
+        />
       </section>
 
-      <section
-        aria-label="Trade inspector"
-        className="flex min-h-[420px] flex-col justify-between rounded-3xl border border-emerald-400/10 bg-[rgba(8,12,18,0.72)] p-5 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]"
-      >
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Inspector</p>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-50">Trade details placeholder</h2>
-          <p className="max-w-sm text-sm leading-6 text-slate-400">
-            Select a trade later to surface notes, artifacts, and execution context here.
-          </p>
-        </div>
-        <div className="mt-8 rounded-2xl border border-dashed border-slate-700/80 bg-slate-950/55 p-4 text-sm text-slate-400">
-          Inspector placeholder
-        </div>
-      </section>
+      <TradeInspector
+        trade={selectedTrade}
+        artifactBlockCount={selectedArtifactBlockCount}
+        onOpenReview={handleOpenArtifact}
+      />
+
+      {artifactTrade ? (
+        <Suspense fallback={null}>
+          <LazyTradeArtifactSheet
+            open
+            trade={{
+              id: artifactTrade.id,
+              pair: artifactTrade.pair,
+              profitPercent: artifactTrade.profitPercent,
+              dateTime: artifactTrade.dateTimeIso,
+            }}
+            blocks={artifactBlocks}
+            onOpenChange={(next) => {
+              if (!next) {
+                setArtifactTradeId(null);
+              }
+            }}
+            onSave={(blocks) => handleSaveArtifact(artifactTrade.id, blocks)}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }

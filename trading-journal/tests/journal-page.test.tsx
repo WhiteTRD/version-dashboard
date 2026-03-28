@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { JournalPage } from '@/components/journal/journal-page';
 import { TradesTable } from '@/components/journal/trades-table';
 
@@ -151,4 +152,91 @@ test('renders the blotter workspace skeleton landmarks', () => {
   expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
   expect(screen.getByText(/inspector placeholder/i)).toBeInTheDocument();
+});
+
+test('clicking a trade row selects it in the inspector without opening the review dialog', async () => {
+  const user = userEvent.setup();
+
+  render(
+    <JournalPage
+      trades={[
+        {
+          id: 115,
+          dateTimeIso: '2025-01-09T09:30:00Z',
+          pair: 'BTCUSDT',
+          setup: 'Breakout',
+          position: 'LONG',
+          riskPercent: 1,
+          rrRatio: 2.2,
+          followPlan: true,
+          isWin: true,
+          profitPercent: 1.8,
+          mistakes: [],
+          artifactBlocks: [{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }],
+        },
+        {
+          id: 114,
+          dateTimeIso: '2025-01-06T14:15:00Z',
+          pair: 'ETHUSDT',
+          setup: 'Reclaim',
+          position: 'SHORT',
+          riskPercent: 1.5,
+          rrRatio: -1,
+          followPlan: false,
+          isWin: false,
+          profitPercent: -1,
+          mistakes: ['Lost of context'],
+          artifactBlocks: [],
+        },
+      ]}
+      stats={{ trades: 2, winRate: 50, avgRR: 0.6, netProfit: 0.8, followPlan: 50 }}
+    />,
+  );
+
+  expect(screen.getByText(/select a trade to inspect/i)).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('row', { name: /114.*ethusdt.*reclaim/i }));
+
+  const inspector = screen.getByRole('region', { name: /trade inspector/i });
+
+  expect(within(inspector).getByRole('heading', { name: /trade 114/i })).toBeInTheDocument();
+  expect(within(inspector).getByText('ETHUSDT')).toBeInTheDocument();
+  expect(within(inspector).getByText('Reclaim')).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('pressing enter on a focused trade row still opens the review dialog', async () => {
+  const user = userEvent.setup();
+
+  render(
+    <JournalPage
+      trades={[
+        {
+          id: 115,
+          dateTimeIso: '2025-01-09T09:30:00Z',
+          pair: 'BTCUSDT',
+          setup: 'Breakout',
+          position: 'LONG',
+          riskPercent: 1,
+          rrRatio: 2.2,
+          followPlan: true,
+          isWin: true,
+          profitPercent: 1.8,
+          mistakes: [],
+          artifactBlocks: [{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }],
+        },
+      ]}
+      stats={{ trades: 1, winRate: 100, avgRR: 2.2, netProfit: 1.8, followPlan: 100 }}
+    />,
+  );
+
+  const row = screen.getByRole('row', { name: /115.*btcusdt.*breakout/i });
+  row.focus();
+  expect(row).toHaveFocus();
+
+  await user.keyboard('{Enter}');
+
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
 });

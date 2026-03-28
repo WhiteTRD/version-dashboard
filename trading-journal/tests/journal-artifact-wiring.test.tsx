@@ -10,18 +10,18 @@ vi.mock('@/app/actions/save-artifact', () => ({
   saveArtifact: mocks.saveArtifact,
 }));
 
-import { TradesTable } from '@/components/journal/trades-table';
+import { JournalPage } from '@/components/journal/journal-page';
 
 beforeEach(() => {
   mocks.saveArtifact.mockReset();
   mocks.saveArtifact.mockResolvedValue({ id: 55 });
 });
 
-test('opens artifact overlay from a trade row and saves through server action', async () => {
+test('opens review from explicit affordances and saves through server action', async () => {
   const user = userEvent.setup();
 
   render(
-    <TradesTable
+    <JournalPage
       trades={[
         {
           id: 115,
@@ -38,8 +38,20 @@ test('opens artifact overlay from a trade row and saves through server action', 
           artifactBlocks: [{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }],
         },
       ]}
+      stats={{ trades: 1, winRate: 0, avgRR: -1, netProfit: -1, followPlan: 0 }}
     />,
   );
+
+  await user.click(screen.getByRole('row', { name: /115.*btcusdt.*setup#3/i }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /open review for trade 115/i }));
+  expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
+  expect(screen.getByText('HTF')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /close/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
   await user.click(screen.getByRole('button', { name: /open artifact for trade 115/i }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
