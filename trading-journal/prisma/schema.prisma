@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+enum TradePosition {
+  LONG
+  SHORT
+}
+
+enum PairMarketType {
+  FX
+  CRYPTO
+}
+
+model Trade {
+  id            Int            @id @default(autoincrement())
+  dateTime      DateTime
+  pair          String
+  setupId       Int?
+  setup         Setup?         @relation(fields: [setupId], references: [id], onDelete: SetNull)
+  position      TradePosition
+  riskPercent   Float
+  rrRatio       Float
+  followPlan    Boolean        @default(false)
+  isWin         Boolean        @default(false)
+  profitPercent Float
+  artifact      TradeArtifact?
+  mistakes      Mistake[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([setupId])
+  @@index([position])
+}
+
+model Pair {
+  id         Int            @id @default(autoincrement())
+  symbol     String         @unique
+  marketType PairMarketType @default(FX)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model TradeArtifact {
+  id        Int                  @id @default(autoincrement())
+  tradeId   Int                  @unique
+  trade     Trade                @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  blocks    TradeArtifactBlock[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+}
+
+model TradeArtifactBlock {
+  id         Int           @id @default(autoincrement())
+  artifactId Int
+  artifact   TradeArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+  type       String
+  payload    Json
+  sortOrder  Int           @default(0)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([artifactId, sortOrder])
+}
+
+model Setup {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  coverImage  String?
+  trades      Trade[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Mistake {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  trades      Trade[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
