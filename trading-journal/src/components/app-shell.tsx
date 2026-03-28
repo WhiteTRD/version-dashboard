@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </aside>
 
-        <div className="terminal-workspace">
+        <div className="terminal-workspace terminal-workspace--bounded">
           <header aria-label="Terminal status bar" className="terminal-status-bar">
             <div className="terminal-status-bar__group">
               <span className="terminal-status-pill">LIVE</span>
@@ -43,7 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </header>
 
-          <main className="terminal-viewport">{children}</main>
+          <main className="terminal-viewport terminal-viewport--scroll">{children}</main>
         </div>
       </div>
     </div>
