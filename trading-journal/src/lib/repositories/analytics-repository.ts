@@ -1,4 +1,4 @@
-import type { TradePosition } from '@prisma/client';
+import type { PairMarketType, TradePosition } from '@prisma/client';
 import { db } from '@/lib/db';
 import type { PerformanceMetricTrade } from '@/lib/repositories/performance-metrics';
 import { summarizePerformanceMetrics } from '@/lib/repositories/performance-metrics';
@@ -22,15 +22,26 @@ type MistakeTrade = {
   mistakes: MistakeRef[];
 };
 
+type PairMetricTrade = PerformanceMetricTrade & {
+  pair: string;
+  marketType: PairMarketType | null;
+};
+
+type MarketTypeMetricTrade = PerformanceMetricTrade & {
+  marketType: PairMarketType | null;
+};
+
 type AnalyticsTradeRecord = {
   id: number;
   dateTime: Date;
+  pair: string;
   position: TradePosition;
   rrRatio: number;
   profitPercent: number;
   followPlan: boolean;
   isWin: boolean;
   mistakes: Array<{ name: string }>;
+  setup: { name: string } | null;
 };
 
 type PositionsTradeRecord = {
@@ -39,6 +50,11 @@ type PositionsTradeRecord = {
   profitPercent: number;
   followPlan: boolean;
   isWin: boolean;
+};
+
+type PairCatalogRecord = {
+  symbol: string;
+  marketType: PairMarketType;
 };
 
 export type OverviewSummary = {
@@ -72,10 +88,31 @@ export type PositionStatsRow = {
   followPlanRate: number;
 };
 
+export type PairPerformanceRow = {
+  pair: string;
+  marketType: 'FX' | 'Crypto' | 'Unmapped';
+  trades: number;
+  winRate: number;
+  avgRR: number;
+  netProfitPercent: number;
+  followPlanRate: number;
+};
+
+export type MarketTypeBreakdownRow = {
+  marketType: 'FX' | 'Crypto' | 'Unmapped';
+  trades: number;
+  winRate: number;
+  avgRR: number;
+  netProfitPercent: number;
+  followPlanRate: number;
+};
+
 export type AnalyticsViewData = {
   overview: OverviewSummary;
   equitySeries: EquityPoint[];
   mistakes: MistakeBreakdownRow[];
+  pairPerformance: PairPerformanceRow[];
+  marketTypePerformance: MarketTypeBreakdownRow[];
   positions: PositionStatsRow[];
   setupPerformance: SetupSummary[];
 };
@@ -89,18 +126,55 @@ const round = (value: number, fractionDigits = 1) => Number(value.toFixed(fracti
 
 const normalizeMistakeName = (mistake: MistakeRef) => (typeof mistake === 'string' ? mistake.trim() : mistake.name.trim());
 
+const toMetricTrade = (trade: PerformanceMetricTrade): PerformanceMetricTrade => ({
+  rrRatio: trade.rrRatio,
+  profitPercent: trade.profitPercent,
+  followPlan: trade.followPlan,
+  isWin: trade.isWin,
+});
+
+const toMarketTypeLabel = (
+  marketType: PairMarketType | null | undefined,
+): PairPerformanceRow['marketType'] => {
+  if (marketType === 'FX') {
+    return 'FX';
+  }
+
+  if (marketType === 'CRYPTO') {
+    return 'Crypto';
+  }
+
+  return 'Unmapped';
+};
+
+async function listPairCatalogRecords(): Promise<PairCatalogRecord[]> {
+  return db.pair.findMany({
+    orderBy: { symbol: 'asc' },
+    select: {
+      symbol: true,
+      marketType: true,
+    },
+  });
+}
+
 async function listAnalyticsTrades(): Promise<AnalyticsTradeRecord[]> {
   return db.trade.findMany({
     orderBy: { dateTime: 'asc' },
     select: {
       id: true,
       dateTime: true,
+      pair: true,
       position: true,
       rrRatio: true,
       profitPercent: true,
       followPlan: true,
       isWin: true,
       mistakes: {
+        select: {
+          name: true,
+        },
+      },
+      setup: {
         select: {
           name: true,
         },
@@ -182,17 +256,103 @@ export function summarizeMistakesBreakdown(trades: MistakeTrade[]): MistakeBreak
     .sort((left, right) => (right.count === left.count ? left.name.localeCompare(right.name) : right.count - left.count));
 }
 
+export function summarizePairRows(trades: PairMetricTrade[]): PairPerformanceRow[] {
+  const buckets = new Map<
+    string,
+    {
+      marketType: PairMarketType | null;
+      trades: PerformanceMetricTrade[];
+    }
+  >();
+
+  for (const trade of trades) {
+    const pair = trade.pair.trim().toUpperCase();
+
+    if (pair.length === 0) {
+      continue;
+    }
+
+    const bucket = buckets.get(pair) ?? {
+      marketType: trade.marketType,
+      trades: [],
+    };
+
+    bucket.marketType = bucket.marketType ?? trade.marketType;
+    bucket.trades.push(toMetricTrade(trade));
+    buckets.set(pair, bucket);
+  }
+
+  return [...buckets.entries()]
+    .map(([pair, bucket]) => {
+      const summary = summarizePerformanceMetrics(bucket.trades);
+
+      return {
+        pair,
+        marketType: toMarketTypeLabel(bucket.marketType),
+        trades: summary.tradeCount,
+        winRate: summary.winRate,
+        avgRR: summary.avgRR,
+        netProfitPercent: summary.netProfitPercent,
+        followPlanRate: summary.followPlanRate,
+      };
+    })
+    .sort((left, right) => {
+      if (right.netProfitPercent !== left.netProfitPercent) {
+        return right.netProfitPercent - left.netProfitPercent;
+      }
+
+      if (right.trades !== left.trades) {
+        return right.trades - left.trades;
+      }
+
+      return left.pair.localeCompare(right.pair);
+    });
+}
+
+export function summarizeMarketTypeRows(trades: MarketTypeMetricTrade[]): MarketTypeBreakdownRow[] {
+  const buckets = new Map<PairPerformanceRow['marketType'], PerformanceMetricTrade[]>();
+
+  for (const trade of trades) {
+    const label = toMarketTypeLabel(trade.marketType);
+    const bucket = buckets.get(label) ?? [];
+    bucket.push(toMetricTrade(trade));
+    buckets.set(label, bucket);
+  }
+
+  const sortOrder: Record<MarketTypeBreakdownRow['marketType'], number> = {
+    FX: 0,
+    Crypto: 1,
+    Unmapped: 2,
+  };
+
+  return [...buckets.entries()]
+    .map(([marketType, bucket]) => {
+      const summary = summarizePerformanceMetrics(bucket);
+
+      return {
+        marketType,
+        trades: summary.tradeCount,
+        winRate: summary.winRate,
+        avgRR: summary.avgRR,
+        netProfitPercent: summary.netProfitPercent,
+        followPlanRate: summary.followPlanRate,
+      };
+    })
+    .sort((left, right) => {
+      if (right.trades !== left.trades) {
+        return right.trades - left.trades;
+      }
+
+      return sortOrder[left.marketType] - sortOrder[right.marketType];
+    });
+}
+
 export function summarizePositionRows(trades: PositionTrade[]): PositionStatsRow[] {
   const longTrades: PerformanceMetricTrade[] = [];
   const shortTrades: PerformanceMetricTrade[] = [];
 
   for (const trade of trades) {
-    const metricTrade = {
-      rrRatio: trade.rrRatio,
-      profitPercent: trade.profitPercent,
-      followPlan: trade.followPlan,
-      isWin: trade.isWin,
-    };
+    const metricTrade = toMetricTrade(trade);
 
     if (trade.position === 'LONG') {
       longTrades.push(metricTrade);
@@ -224,12 +384,23 @@ export function summarizePositionRows(trades: PositionTrade[]): PositionStatsRow
 }
 
 export async function getAnalyticsViewData(): Promise<AnalyticsViewData> {
-  const [trades, setupPerformance] = await Promise.all([listAnalyticsTrades(), listSetupSummaries()]);
+  const [trades, pairCatalog, setupPerformance] = await Promise.all([
+    listAnalyticsTrades(),
+    listPairCatalogRecords(),
+    listSetupSummaries(),
+  ]);
+  const pairMarketTypeMap = new Map(pairCatalog.map((pair) => [pair.symbol.toUpperCase(), pair.marketType]));
+  const enrichedTrades = trades.map((trade) => ({
+    ...trade,
+    marketType: pairMarketTypeMap.get(trade.pair.trim().toUpperCase()) ?? null,
+  }));
 
   return {
     overview: summarizeOverview(trades),
     equitySeries: buildEquitySeries(trades),
     mistakes: summarizeMistakesBreakdown(trades),
+    pairPerformance: summarizePairRows(enrichedTrades),
+    marketTypePerformance: summarizeMarketTypeRows(enrichedTrades),
     positions: summarizePositionRows(trades),
     setupPerformance,
   };

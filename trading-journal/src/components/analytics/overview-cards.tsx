@@ -32,9 +32,14 @@ export function OverviewCards({ overview }: OverviewCardsProps) {
   return (
     <section className="grid gap-3 md:grid-cols-5" aria-label="Analytics overview cards">
       {statItems.map((item) => (
-        <article key={item.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{item.label}</p>
-          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">{formatValue(item.label, overview[item.key])}</p>
+        <article
+          key={item.label}
+          className="rounded-3xl border border-white/10 bg-[rgba(8,12,18,0.82)] p-4 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">{item.label}</p>
+          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-50">
+            {formatValue(item.label, overview[item.key])}
+          </p>
         </article>
       ))}
     </section>

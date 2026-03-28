@@ -1,7 +1,9 @@
 import {
   buildEquitySeries,
+  summarizeMarketTypeRows,
   summarizeMistakesBreakdown,
   summarizeOverview,
+  summarizePairRows,
   summarizePositionRows,
 } from '@/lib/repositories/analytics-repository';
 
@@ -65,6 +67,62 @@ test('derives long and short rows with meaningful metrics', () => {
       avgRR: -0.5,
       netProfitPercent: -0.5,
       followPlanRate: 100,
+    },
+  ]);
+});
+
+test('groups pair performance with market type context', () => {
+  const rows = summarizePairRows([
+    { pair: 'EURUSD', marketType: 'FX', rrRatio: 2, profitPercent: 1.5, followPlan: true, isWin: true },
+    { pair: 'EURUSD', marketType: 'FX', rrRatio: -1, profitPercent: -1, followPlan: false, isWin: false },
+    { pair: 'BTCUSDT', marketType: 'CRYPTO', rrRatio: 1.5, profitPercent: 2.2, followPlan: true, isWin: true },
+  ]);
+
+  expect(rows).toEqual([
+    {
+      pair: 'BTCUSDT',
+      marketType: 'Crypto',
+      trades: 1,
+      winRate: 100,
+      avgRR: 1.5,
+      netProfitPercent: 2.2,
+      followPlanRate: 100,
+    },
+    {
+      pair: 'EURUSD',
+      marketType: 'FX',
+      trades: 2,
+      winRate: 50,
+      avgRR: 0.5,
+      netProfitPercent: 0.5,
+      followPlanRate: 50,
+    },
+  ]);
+});
+
+test('groups performance by market type', () => {
+  const rows = summarizeMarketTypeRows([
+    { marketType: 'FX', rrRatio: 1, profitPercent: 0.5, followPlan: true, isWin: true },
+    { marketType: 'CRYPTO', rrRatio: -1, profitPercent: -1.2, followPlan: false, isWin: false },
+    { marketType: 'FX', rrRatio: 2, profitPercent: 1.1, followPlan: true, isWin: true },
+  ]);
+
+  expect(rows).toEqual([
+    {
+      marketType: 'FX',
+      trades: 2,
+      winRate: 100,
+      avgRR: 1.5,
+      netProfitPercent: 1.6,
+      followPlanRate: 100,
+    },
+    {
+      marketType: 'Crypto',
+      trades: 1,
+      winRate: 0,
+      avgRR: -1,
+      netProfitPercent: -1.2,
+      followPlanRate: 0,
     },
   ]);
 });

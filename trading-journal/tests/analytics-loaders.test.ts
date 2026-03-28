@@ -2,11 +2,15 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   tradeFindMany: vi.fn(),
+  pairFindMany: vi.fn(),
   listSetupSummaries: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => ({
   db: {
+    pair: {
+      findMany: mocks.pairFindMany,
+    },
     trade: {
       findMany: mocks.tradeFindMany,
     },
@@ -21,39 +25,46 @@ import { getAnalyticsViewData, getPositionsViewData } from '@/lib/repositories/a
 
 beforeEach(() => {
   mocks.tradeFindMany.mockReset();
+  mocks.pairFindMany.mockReset();
   mocks.listSetupSummaries.mockReset();
 });
 
-test('getAnalyticsViewData uses a lean trade selector without artifacts', async () => {
+test('getAnalyticsViewData uses lean selectors and loads pair market types', async () => {
   mocks.tradeFindMany.mockResolvedValue([
     {
       id: 11,
       dateTime: new Date('2025-01-09T09:30:00Z'),
+      pair: 'BTCUSDT',
       position: 'LONG',
       rrRatio: 2.2,
       profitPercent: 1.8,
       followPlan: true,
       isWin: true,
       mistakes: [{ name: 'Late entry' }],
+      setup: { name: 'Breakout' },
     },
   ]);
+  mocks.pairFindMany.mockResolvedValue([{ symbol: 'BTCUSDT', marketType: 'CRYPTO' }]);
   mocks.listSetupSummaries.mockResolvedValue([]);
 
   await getAnalyticsViewData();
 
   expect(mocks.tradeFindMany).toHaveBeenCalledTimes(1);
+  expect(mocks.pairFindMany).toHaveBeenCalledTimes(1);
   const query = mocks.tradeFindMany.mock.calls[0][0];
   expect(query).toMatchObject({
     orderBy: { dateTime: 'asc' },
     select: {
       id: true,
       dateTime: true,
+      pair: true,
       position: true,
       rrRatio: true,
       profitPercent: true,
       followPlan: true,
       isWin: true,
       mistakes: { select: { name: true } },
+      setup: { select: { name: true } },
     },
   });
   expect(query.select).not.toHaveProperty('artifact');
