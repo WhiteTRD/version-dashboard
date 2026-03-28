@@ -94,5 +94,8 @@ test('user can open the journal and inspect a trade artifact', async ({ page }) 
   await expect(page).toHaveURL(/\/journal$/);
   await expect(page.getByText('Journal').first()).toBeVisible();
   await page.getByRole('row').nth(1).click();
+  await expect(page.getByRole('region', { name: 'Trade inspector' })).toContainText(`Trade ${seededTradeId}`);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: `Open review for trade ${seededTradeId}` }).click();
   await expect(page.getByText('Trade Artifact')).toBeVisible();
 });

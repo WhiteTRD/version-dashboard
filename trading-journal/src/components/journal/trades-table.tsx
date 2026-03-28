@@ -153,6 +153,12 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
                     }`}
                     onClick={() => onSelectTrade?.(trade.id)}
                     onKeyDown={(event) => {
+                      if (event.key === ' ') {
+                        event.preventDefault();
+                        onSelectTrade?.(trade.id);
+                        return;
+                      }
+
                       if (event.key === 'Enter') {
                         event.preventDefault();
                         onSelectTrade?.(trade.id);

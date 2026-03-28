@@ -240,3 +240,54 @@ test('pressing enter on a focused trade row still opens the review dialog', asyn
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
 });
+
+test('keyboard selection can update the inspector without opening the review dialog', async () => {
+  const user = userEvent.setup();
+
+  render(
+    <JournalPage
+      trades={[
+        {
+          id: 115,
+          dateTimeIso: '2025-01-09T09:30:00Z',
+          pair: 'BTCUSDT',
+          setup: 'Breakout',
+          position: 'LONG',
+          riskPercent: 1,
+          rrRatio: 2.2,
+          followPlan: true,
+          isWin: true,
+          profitPercent: 1.8,
+          mistakes: [],
+          artifactBlocks: [{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }],
+        },
+        {
+          id: 114,
+          dateTimeIso: '2025-01-06T14:15:00Z',
+          pair: 'ETHUSDT',
+          setup: 'Reclaim',
+          position: 'SHORT',
+          riskPercent: 1.5,
+          rrRatio: -1,
+          followPlan: false,
+          isWin: false,
+          profitPercent: -1,
+          mistakes: ['Lost of context'],
+          artifactBlocks: [],
+        },
+      ]}
+      stats={{ trades: 2, winRate: 50, avgRR: 0.6, netProfit: 0.8, followPlan: 50 }}
+    />,
+  );
+
+  const row = screen.getByRole('row', { name: /114.*ethusdt.*reclaim/i });
+  row.focus();
+  expect(row).toHaveFocus();
+
+  await user.keyboard(' ');
+
+  const inspector = screen.getByRole('region', { name: /trade inspector/i });
+
+  expect(within(inspector).getByRole('heading', { name: /trade 114/i })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
