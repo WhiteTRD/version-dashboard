@@ -4,9 +4,11 @@ const filters = ['Date range', 'Pair', 'Setup', 'Position', 'Mistake', 'Follow p
 
 type FilterBarProps = {
   onCreateTrade?: () => void;
+  isTradeEntryOpen?: boolean;
+  tradeEntryPanelId?: string;
 };
 
-export function FilterBar({ onCreateTrade }: FilterBarProps) {
+export function FilterBar({ onCreateTrade, isTradeEntryOpen = false, tradeEntryPanelId }: FilterBarProps) {
   return (
     <section
       aria-label="Command bar"
@@ -28,6 +30,8 @@ export function FilterBar({ onCreateTrade }: FilterBarProps) {
         <button
           type="button"
           onClick={onCreateTrade}
+          aria-expanded={isTradeEntryOpen}
+          aria-controls={tradeEntryPanelId}
           className="rounded-full border border-emerald-300/30 bg-emerald-300/12 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-300/18 hover:text-white"
         >
           + New Trade

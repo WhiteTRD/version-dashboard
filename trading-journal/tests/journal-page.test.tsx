@@ -154,6 +154,30 @@ test('renders the blotter workspace skeleton landmarks', () => {
   expect(screen.getByText(/inspector placeholder/i)).toBeInTheDocument();
 });
 
+test('new trade trigger exposes disclosure semantics and toggles with the docked panel', async () => {
+  const user = userEvent.setup();
+
+  render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
+
+  const trigger = screen.getByRole('button', { name: /\+ new trade/i });
+
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(trigger).toHaveAttribute('aria-controls', 'journal-trade-entry-panel');
+  expect(screen.queryByRole('region', { name: /quick trade entry/i })).not.toBeInTheDocument();
+
+  await user.click(trigger);
+
+  const panel = screen.getByRole('region', { name: /quick trade entry/i });
+
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  expect(panel).toHaveAttribute('id', 'journal-trade-entry-panel');
+
+  await user.click(screen.getByRole('button', { name: /close/i }));
+
+  expect(screen.queryByRole('region', { name: /quick trade entry/i })).not.toBeInTheDocument();
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('clicking a trade row selects it in the inspector without opening the review dialog', async () => {
   const user = userEvent.setup();
 

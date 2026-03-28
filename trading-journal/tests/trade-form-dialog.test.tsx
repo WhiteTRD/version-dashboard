@@ -37,6 +37,7 @@ test('prefills edit mode and exposes docked panel semantics', () => {
   render(
     <TradeFormDialog
       open
+      panelId="journal-trade-entry-panel"
       mode="edit"
       initialValues={{
         id: 42,
@@ -57,6 +58,7 @@ test('prefills edit mode and exposes docked panel semantics', () => {
 
   expect(screen.getByRole('region', { name: /quick trade entry/i })).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: /quick trade entry/i })).toHaveAttribute('id', 'journal-trade-entry-panel');
   expect(screen.getByLabelText('Date & Time')).toHaveValue(formatDateTimeInput(new Date(2026, 2, 27, 9, 30).toISOString()));
   expect(screen.getByDisplayValue('ETHUSDT')).toBeInTheDocument();
   expect(screen.getByDisplayValue('Setup#2')).toBeInTheDocument();

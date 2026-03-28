@@ -44,6 +44,8 @@ const LazyTradeArtifactSheet = lazy(async () => {
   return { default: module.TradeArtifactSheet };
 });
 
+const tradeEntryPanelId = 'journal-trade-entry-panel';
+
 export function JournalPage({ trades, stats }: JournalPageProps) {
   const [selectedTradeId, setSelectedTradeId] = useState<number | null>(null);
   const [artifactTradeId, setArtifactTradeId] = useState<number | null>(null);
@@ -115,12 +117,21 @@ export function JournalPage({ trades, stats }: JournalPageProps) {
       </header>
 
       <div className="lg:col-span-2">
-        <FilterBar onCreateTrade={() => setIsTradeEntryOpen(true)} />
+        <FilterBar
+          onCreateTrade={() => setIsTradeEntryOpen(true)}
+          isTradeEntryOpen={isTradeEntryOpen}
+          tradeEntryPanelId={tradeEntryPanelId}
+        />
       </div>
 
       {isTradeEntryOpen ? (
         <div className="lg:col-span-2">
-          <TradeFormDialog open={isTradeEntryOpen} onOpenChange={setIsTradeEntryOpen} onSubmit={saveTrade} />
+          <TradeFormDialog
+            open={isTradeEntryOpen}
+            panelId={tradeEntryPanelId}
+            onOpenChange={setIsTradeEntryOpen}
+            onSubmit={saveTrade}
+          />
         </div>
       ) : null}
 

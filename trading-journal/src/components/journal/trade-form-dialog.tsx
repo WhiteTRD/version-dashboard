@@ -11,6 +11,7 @@ import {
 
 type TradeFormDialogProps = {
   open: boolean;
+  panelId?: string;
   mode?: 'create' | 'edit';
   initialValues?: Partial<TradeRecord>;
   onSubmit: (values: TradeSubmission) => Promise<unknown> | unknown;
@@ -72,6 +73,7 @@ const buildState = (initialValues?: Partial<TradeRecord>): TradeFormState => {
 
 export function TradeFormDialog({
   open,
+  panelId,
   mode = 'create',
   initialValues,
   onSubmit,
@@ -133,6 +135,7 @@ export function TradeFormDialog({
 
   return (
     <section
+      id={panelId}
       role="region"
       aria-labelledby="trade-form-dialog-title"
       className="rounded-3xl border border-emerald-400/10 bg-[rgba(8,12,18,0.9)] shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]"
