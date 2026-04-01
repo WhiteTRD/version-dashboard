@@ -1,8 +1,6 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import postcss from 'postcss';
-import tailwindPostcss from '@tailwindcss/postcss';
 import { render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
 
@@ -15,9 +13,13 @@ const postcssConfig = require('../postcss.config.js');
 test('tailwind v4 postcss pipeline is wired for the shadcn foundation', async () => {
   expect(postcssConfig.plugins).toHaveProperty('@tailwindcss/postcss');
 
-  const cssPath = resolve(process.cwd(), 'src/app/globals.css');
+  const cssPath = require.resolve('../src/app/globals.css');
   const css = readFileSync(cssPath, 'utf8');
-  const result = await postcss([tailwindPostcss()]).process(css, {
+  const plugins = Object.entries(postcssConfig.plugins).map(([name, options]) => {
+    const plugin = require(name);
+    return typeof plugin === 'function' ? plugin(options) : plugin;
+  });
+  const result = await postcss(plugins).process(css, {
     from: cssPath,
   });
 
