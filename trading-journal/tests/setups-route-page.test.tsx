@@ -1,9 +1,19 @@
-import { render, screen, within } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import type { ReactNode } from 'react';
 
 const mocks = vi.hoisted(() => ({
   listSetupSummaries: vi.fn(),
   saveSetup: vi.fn(),
+  setupGallery: vi.fn(() => null),
+}));
+
+vi.mock('@/components/app-shell', () => ({
+  AppShell: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('@/components/setups/setup-gallery', () => ({
+  SetupGallery: mocks.setupGallery,
 }));
 
 vi.mock('@/lib/repositories/setups-repository', () => ({
@@ -19,6 +29,7 @@ import SetupsRoutePage from '@/app/setups/page';
 beforeEach(() => {
   mocks.listSetupSummaries.mockReset();
   mocks.saveSetup.mockReset();
+  mocks.setupGallery.mockReset();
   mocks.listSetupSummaries.mockResolvedValue([
     {
       id: 's1',
@@ -35,16 +46,23 @@ beforeEach(() => {
   ]);
 });
 
-test('loads setup summaries from repository and renders them in the setups workspace', async () => {
-  const page = await SetupsRoutePage();
+test('parses search params and forwards setup artifact route state to SetupGallery', async () => {
+  const page = await SetupsRoutePage({ searchParams: { setupId: '101', createSetup: '1' } });
   render(page);
 
   expect(mocks.listSetupSummaries).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('heading', { name: 'Setups registry' })).toBeInTheDocument();
-  expect(screen.getByRole('list', { name: 'Setup registry' })).toBeInTheDocument();
-  expect(screen.getByDisplayValue('Setup#Edge')).toBeInTheDocument();
-  const statsTable = screen.getByRole('table', { name: 'Selected setup stats' });
-  expect(statsTable).toBeInTheDocument();
-  expect(within(statsTable).getByText('75.0%')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'New setup' })).toBeInTheDocument();
+  expect(mocks.setupGallery).toHaveBeenCalledTimes(1);
+  expect(mocks.setupGallery.mock.calls[0][0]).toEqual(
+    expect.objectContaining({
+      artifactRoute: {
+        tradeId: null,
+        createTrade: false,
+        setupId: 101,
+        createSetup: true,
+        pairId: null,
+        createPair: false,
+      },
+      onSubmit: mocks.saveSetup,
+    }),
+  );
 });

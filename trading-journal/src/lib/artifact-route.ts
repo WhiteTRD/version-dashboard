@@ -36,7 +36,10 @@ const parseNumericId = (value: string | string[] | undefined) => {
   return Number(firstValue);
 };
 
-const parseBooleanFlag = (value: string | string[] | undefined) => firstSearchParamValue(value) === 'true';
+const parseBooleanFlag = (value: string | string[] | undefined) => {
+  const firstValue = firstSearchParamValue(value);
+  return firstValue === '1' || firstValue === 'true';
+};
 
 export function parseArtifactRoute(
   searchParams: Record<string, string | string[] | undefined>,
@@ -70,7 +73,7 @@ export function nextArtifactSearch(
     }
 
     if (value === true) {
-      next.set(key, 'true');
+      next.set(key, '1');
       continue;
     }
 

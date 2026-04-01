@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { parseArtifactRoute } from '@/lib/artifact-route';
+import { nextArtifactSearch, parseArtifactRoute } from '@/lib/artifact-route';
 
 test('parses trade id into artifact route state', () => {
   expect(parseArtifactRoute({ tradeId: '123' })).toEqual({
@@ -14,7 +14,7 @@ test('parses trade id into artifact route state', () => {
 });
 
 test('parses create trade into artifact route state', () => {
-  expect(parseArtifactRoute({ createTrade: 'true' })).toEqual({
+  expect(parseArtifactRoute({ createTrade: '1' })).toEqual({
     tradeId: null,
     createTrade: true,
     setupId: null,
@@ -36,7 +36,7 @@ test('parses setup id into artifact route state', () => {
 });
 
 test('parses create setup into artifact route state', () => {
-  expect(parseArtifactRoute({ createSetup: 'true' })).toEqual({
+  expect(parseArtifactRoute({ createSetup: '1' })).toEqual({
     tradeId: null,
     createTrade: false,
     setupId: null,
@@ -58,7 +58,7 @@ test('parses pair id into artifact route state', () => {
 });
 
 test('parses create pair into artifact route state', () => {
-  expect(parseArtifactRoute({ createPair: 'true' })).toEqual({
+  expect(parseArtifactRoute({ createPair: '1' })).toEqual({
     tradeId: null,
     createTrade: false,
     setupId: null,
@@ -77,4 +77,20 @@ test('falls back to null for invalid ids', () => {
     pairId: null,
     createPair: false,
   });
+});
+
+test('serializes create trade as canonical one flag', () => {
+  expect(nextArtifactSearch(new URLSearchParams(), { createTrade: true })).toBe('createTrade=1');
+});
+
+test('preserves unrelated params when setting numeric ids', () => {
+  expect(nextArtifactSearch(new URLSearchParams('foo=bar'), { tradeId: 123 })).toBe('foo=bar&tradeId=123');
+});
+
+test('clears numeric ids from the search string', () => {
+  expect(nextArtifactSearch(new URLSearchParams('foo=bar&tradeId=123'), { tradeId: null })).toBe('foo=bar');
+});
+
+test('clears canonical boolean flags from the search string', () => {
+  expect(nextArtifactSearch(new URLSearchParams('foo=bar&createTrade=1'), { createTrade: false })).toBe('foo=bar');
 });
