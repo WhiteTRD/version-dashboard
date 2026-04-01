@@ -116,3 +116,34 @@ test('calls onOpenChange(false) from the close button', async () => {
   await user.click(screen.getByRole('button', { name: /close/i }));
   expect(onOpenChange).toHaveBeenLastCalledWith(false);
 });
+
+test('closes when the artifact backdrop is clicked', async () => {
+  const user = userEvent.setup();
+  const onOpenChange = vi.fn();
+
+  function BackdropHarness() {
+    const [open, setOpen] = useState(true);
+
+    return (
+      <EntityArtifactDialog
+        open={open}
+        title="Artifact review"
+        subtitle="Shared shell"
+        meta={<span>Meta rail</span>}
+        tabs={tabs}
+        rail={<div>Rail content</div>}
+        actions={<button type="button">Save</button>}
+        onOpenChange={(next) => {
+          onOpenChange(next);
+          setOpen(next);
+        }}
+      />
+    );
+  }
+
+  render(<BackdropHarness />);
+
+  await user.click(document.querySelector('.artifact-surface-overlay') as HTMLElement);
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});

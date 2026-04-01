@@ -59,6 +59,7 @@ function EntityArtifactDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
+        overlayClassName="artifact-surface-overlay"
         aria-labelledby={titleId}
         aria-describedby={subtitle ? subtitleId : undefined}
         className={cn(
