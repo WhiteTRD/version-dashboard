@@ -7,23 +7,23 @@ import type { ControllerRenderProps } from "react-hook-form";
 import { Controller, useForm } from "react-hook-form";
 import z from "zod";
 
-import { Price, PriceValue } from "@/components/blocks/price";
-import { Button } from "@/components/ui/button";
+import { Price, PriceValue } from "./price";
+import { Button } from "./button";
 import {
   Carousel,
   CarouselContent,
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-} from "@/components/ui/carousel";
+} from "./carousel";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { FieldLegend, FieldSet } from "@/components/blocks/field";
-import { RadioGroup, RadioGroupItem } from "@/components/blocks/radio-group";
+} from "./dialog";
+import { FieldLegend, FieldSet } from "./field";
+import { RadioGroup, RadioGroupItem } from "./radio-group";
 
 const STOCK_STATUS = {
   IN_STOCK: "IN_STOCK",

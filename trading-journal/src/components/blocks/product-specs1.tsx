@@ -15,9 +15,9 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/components/blocks/collapsible";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+} from "./collapsible";
+import { Table, TableBody, TableCell, TableRow } from "./table";
+import { cn } from "./utils";
 
 interface Spec {
   label: string;

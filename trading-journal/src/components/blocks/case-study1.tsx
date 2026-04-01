@@ -1,6 +1,6 @@
 import { GitBranch, Lightbulb } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "./alert";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -8,10 +8,10 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/blocks/breadcrumb";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
+} from "./breadcrumb";
+import { Button } from "./button";
+import { Separator } from "./separator";
+import { cn } from "./utils";
 
 interface CaseStudy1Props {
   className?: string;

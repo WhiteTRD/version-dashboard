@@ -13,8 +13,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/blocks/breadcrumb";
-import { Separator } from "@/components/ui/separator";
+} from "./breadcrumb";
+import { Separator } from "./separator";
 import {
   Sidebar,
   SidebarContent,
@@ -30,8 +30,8 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-} from "@/components/ui/sidebar";
-import { cn } from "@/lib/utils";
+} from "./sidebar";
+import { cn } from "./utils";
 
 type NavItem = {
   label: string;

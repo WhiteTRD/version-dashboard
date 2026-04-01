@@ -13,9 +13,9 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import * as React from "react";
 import { z } from "zod";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Badge } from "./badge";
+import { Button } from "./button";
+import { ScrollArea, ScrollBar } from "./scroll-area";
 import {
   Table,
   TableBody,
@@ -23,8 +23,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
+} from "./table";
+import { cn } from "./utils";
 
 type UseDataTableOptions<TData> = {
   data: Array<TData>;
