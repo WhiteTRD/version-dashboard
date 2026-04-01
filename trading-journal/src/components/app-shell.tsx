@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import {
@@ -22,6 +25,8 @@ const routes = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+
   return (
     <div className="app-shell">
       <div className="app-shell__frame">
@@ -48,10 +53,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Breadcrumb>
 
             <div className="app-shell__actions" aria-label="Shell actions">
-              <Button size="sm" variant="outline">
+              <Button size="sm" variant="outline" disabled>
                 Quick add
               </Button>
-              <Button size="sm">Sync ledger</Button>
+              <Button size="sm" disabled>
+                Sync ledger
+              </Button>
             </div>
           </div>
         </header>
@@ -61,7 +68,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="app-shell__nav-row">
           <nav aria-label="Primary navigation" className="app-shell__nav">
             {routes.map((route) => (
-              <Link key={route.href} href={route.href} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'app-shell__nav-link')}>
+              <Link
+                key={route.href}
+                href={route.href}
+                aria-current={pathname === route.href ? 'page' : undefined}
+                className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'app-shell__nav-link')}
+              >
                 {route.label}
               </Link>
             ))}
@@ -71,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <main className="app-shell__content">
-          <div className="app-shell__canvas">{children}</div>
+          <div className="app-shell__canvas app-shell__canvas--scroll">{children}</div>
         </main>
       </div>
     </div>
