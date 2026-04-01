@@ -134,6 +134,7 @@ a {
 
 .app-shell__frame {
   display: flex;
+  height: calc(100dvh - 40px);
   min-height: calc(100dvh - 40px);
   flex-direction: column;
   gap: 16px;
@@ -438,6 +439,7 @@ a {
   }
 
   .app-shell__frame {
+    height: calc(100dvh - 24px);
     min-height: calc(100dvh - 24px);
   }
 
