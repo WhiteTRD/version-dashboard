@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: ["class"],
+  darkMode: ["selector", ".dark"],
   content: ["./src/**/*.{ts,tsx}", "./tests/**/*.{ts,tsx}"],
   theme: {
     extend: {
