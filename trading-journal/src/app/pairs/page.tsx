@@ -1,11 +1,17 @@
 import { savePair } from '@/app/actions/save-pair';
 import { AppShell } from '@/components/app-shell';
 import { PairsWorkspace } from '@/components/pairs/pairs-workspace';
+import { parseArtifactRoute } from '@/lib/artifact-route';
 import { listPairs } from '@/lib/repositories/catalogs-repository';
 
 export const dynamic = 'force-dynamic';
 
-export default async function PairsRoutePage() {
+type PairsRoutePageProps = {
+  searchParams?: Record<string, string | string[] | undefined>;
+};
+
+export default async function PairsRoutePage({ searchParams = {} }: PairsRoutePageProps = {}) {
+  const artifactRoute = parseArtifactRoute(searchParams);
   const pairs = await listPairs();
 
   return (
@@ -26,7 +32,7 @@ export default async function PairsRoutePage() {
           </p>
         </div>
 
-        <PairsWorkspace pairs={pairs} onSubmit={savePair} />
+        <PairsWorkspace pairs={pairs} onSubmit={savePair} artifactRoute={artifactRoute} />
       </section>
     </AppShell>
   );

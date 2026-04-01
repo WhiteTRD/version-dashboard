@@ -1,6 +1,7 @@
 import { AppShell } from '@/components/app-shell';
 import type { JournalStats, JournalTrade } from '@/components/journal/journal-page';
 import { JournalPage } from '@/components/journal/journal-page';
+import { parseArtifactRoute } from '@/lib/artifact-route';
 import { summarizePerformanceMetrics } from '@/lib/repositories/performance-metrics';
 import { listTrades } from '@/lib/repositories/trades-repository';
 import { parseStoredArtifactBlocks } from '@/lib/validation/artifact-schema';
@@ -19,7 +20,12 @@ const calculateStats = (trades: JournalTrade[]): JournalStats => {
   };
 };
 
-export default async function JournalRoutePage() {
+type JournalRoutePageProps = {
+  searchParams?: Record<string, string | string[] | undefined>;
+};
+
+export default async function JournalRoutePage({ searchParams = {} }: JournalRoutePageProps = {}) {
+  const artifactRoute = parseArtifactRoute(searchParams);
   const trades = await listTrades();
 
   const mappedTrades: JournalTrade[] = trades.map((trade) => ({
@@ -41,7 +47,7 @@ export default async function JournalRoutePage() {
 
   const page = (
     <AppShell>
-      <JournalPage trades={mappedTrades} stats={stats} />
+      <JournalPage trades={mappedTrades} stats={stats} artifactRoute={artifactRoute} />
     </AppShell>
   );
 

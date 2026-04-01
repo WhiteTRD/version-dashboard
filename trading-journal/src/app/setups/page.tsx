@@ -1,11 +1,17 @@
 import { AppShell } from '@/components/app-shell';
 import { saveSetup } from '@/app/actions/save-setup';
 import { SetupGallery } from '@/components/setups/setup-gallery';
+import { parseArtifactRoute } from '@/lib/artifact-route';
 import { listSetupSummaries } from '@/lib/repositories/setups-repository';
 
 export const dynamic = 'force-dynamic';
 
-export default async function SetupsRoutePage() {
+type SetupsRoutePageProps = {
+  searchParams?: Record<string, string | string[] | undefined>;
+};
+
+export default async function SetupsRoutePage({ searchParams = {} }: SetupsRoutePageProps = {}) {
+  const artifactRoute = parseArtifactRoute(searchParams);
   const setupSummaries = await listSetupSummaries();
 
   return (
@@ -26,7 +32,7 @@ export default async function SetupsRoutePage() {
           </p>
         </div>
 
-        <SetupGallery setups={setupSummaries} onSubmit={saveSetup} />
+        <SetupGallery setups={setupSummaries} onSubmit={saveSetup} artifactRoute={artifactRoute} />
       </section>
     </AppShell>
   );
