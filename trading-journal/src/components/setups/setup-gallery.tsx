@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { SetupCard } from '@/components/setups/setup-card';
 import { SetupStatsTable } from '@/components/setups/setup-stats-table';
+import type { ArtifactRouteState } from '@/lib/artifact-route';
 
 export type SetupGalleryItem = {
   id: string;
@@ -25,6 +26,7 @@ type SetupGalleryProps = {
     description?: string | null;
     coverImage?: string | null;
   }) => Promise<unknown> | unknown;
+  artifactRoute?: ArtifactRouteState;
 };
 
 type SetupDraft = {

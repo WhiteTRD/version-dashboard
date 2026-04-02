@@ -9,6 +9,7 @@ import { QuickStatsStrip } from '@/components/journal/quick-stats-strip';
 import { TradeInspector } from '@/components/journal/trade-inspector';
 import { TradeFormDialog } from '@/components/journal/trade-form-dialog';
 import { TradesTable } from '@/components/journal/trades-table';
+import type { ArtifactRouteState } from '@/lib/artifact-route';
 import type { ArtifactBlock } from '@/lib/validation/artifact-schema';
 
 export type JournalTrade = {
@@ -37,6 +38,7 @@ export type JournalStats = {
 type JournalPageProps = {
   trades: JournalTrade[];
   stats: JournalStats;
+  artifactRoute?: ArtifactRouteState;
 };
 
 const LazyTradeArtifactSheet = lazy(async () => {

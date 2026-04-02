@@ -1,8 +1,18 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import type { ReactNode } from 'react';
 
 const mocks = vi.hoisted(() => ({
   listTrades: vi.fn(),
+  journalPage: vi.fn(() => null),
+}));
+
+vi.mock('@/components/app-shell', () => ({
+  AppShell: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('@/components/journal/journal-page', () => ({
+  JournalPage: mocks.journalPage,
 }));
 
 vi.mock('@/lib/repositories/trades-repository', () => ({
@@ -13,6 +23,7 @@ import JournalRoutePage from '@/app/journal/page';
 
 beforeEach(() => {
   mocks.listTrades.mockReset();
+  mocks.journalPage.mockReset();
   mocks.listTrades.mockResolvedValue([
     {
       id: 115,
@@ -34,19 +45,22 @@ beforeEach(() => {
   ]);
 });
 
-test('loads journal data from the repository and exposes artifact open affordance', async () => {
-  const page = await JournalRoutePage();
+test('parses search params and forwards journal artifact route state to JournalPage', async () => {
+  const page = await JournalRoutePage({ searchParams: { tradeId: '115', createTrade: '1' } });
   render(page);
 
   expect(mocks.listTrades).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole('region', { name: /journal workspace/i })).toHaveClass(
-    'grid',
-    'lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.95fr)]',
+  expect(mocks.journalPage).toHaveBeenCalledTimes(1);
+  expect(mocks.journalPage.mock.calls[0][0]).toEqual(
+    expect.objectContaining({
+      artifactRoute: {
+        tradeId: 115,
+        createTrade: true,
+        setupId: null,
+        createSetup: false,
+        pairId: null,
+        createPair: false,
+      },
+    }),
   );
-  expect(screen.getByRole('region', { name: /command bar/i })).toBeInTheDocument();
-  expect(screen.getByRole('region', { name: /command bar/i })).toHaveClass('sticky', 'top-4', 'z-20');
-  expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
-  expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
-  expect(screen.getByText('BTCUSDT')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /open artifact for trade 115/i })).toBeInTheDocument();
 });

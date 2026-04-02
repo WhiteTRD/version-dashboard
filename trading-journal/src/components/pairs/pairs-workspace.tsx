@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import type { ArtifactRouteState } from '@/lib/artifact-route';
 import type { PairCatalogItem } from '@/lib/catalog-types';
 
 type PairSubmission = {
@@ -13,6 +14,7 @@ type PairSubmission = {
 type PairsWorkspaceProps = {
   pairs: PairCatalogItem[];
   onSubmit: (values: PairSubmission) => Promise<unknown> | unknown;
+  artifactRoute?: ArtifactRouteState;
 };
 
 const emptyDraft: PairSubmission = {

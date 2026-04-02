@@ -1,51 +1,90 @@
-import type { ReactNode } from 'react';
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from './blocks/breadcrumb';
+import { Button, buttonVariants } from './blocks/button';
+import { Separator } from './blocks/separator';
+import { cn } from './blocks/utils';
 
 const routes = [
   { href: '/journal', label: 'Blotter' },
-  { href: '/pairs', label: 'Pairs' },
   { href: '/analytics', label: 'Analytics' },
   { href: '/setups', label: 'Setups' },
+  { href: '/pairs', label: 'Pairs' },
   { href: '/positions', label: 'Positions' },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+
   return (
-    <div className="terminal-desk">
-      <div className="terminal-shell">
-        <aside className="terminal-rail">
-          <div className="terminal-rail__brand">
-            <p className="terminal-kicker">Desk console</p>
-            <p className="terminal-rail__title">Trading Journal</p>
-            <p className="terminal-rail__meta">Session-linked execution log</p>
+    <div className="app-shell">
+      <div className="app-shell__frame">
+        <header className="app-shell__header" aria-label="Trading journal header">
+          <div className="app-shell__brand">
+            <p className="app-shell__eyebrow">Shadcnblocks shell</p>
+            <h1 className="app-shell__title">Trading Journal</h1>
+            <p className="app-shell__description">
+              Top-bar workspace for blotter, analytics, setups, pairs, and positions.
+            </p>
           </div>
 
-          <nav aria-label="Primary navigation" className="terminal-nav">
+          <div className="app-shell__header-meta">
+            <Breadcrumb aria-label="Workspace context" className="app-shell__breadcrumb">
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink href="/">Desk</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator>/</BreadcrumbSeparator>
+                <BreadcrumbItem>
+                  <BreadcrumbPage>Live journal</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+
+            <div className="app-shell__actions" aria-label="Shell actions">
+              <Button size="sm" variant="outline" disabled>
+                Quick add
+              </Button>
+              <Button size="sm" disabled>
+                Sync ledger
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        <Separator className="app-shell__divider" />
+
+        <div className="app-shell__nav-row">
+          <nav aria-label="Primary navigation" className="app-shell__nav">
             {routes.map((route) => (
-              <Link key={route.href} href={route.href} className="terminal-nav__link">
-                <span>{route.label}</span>
-                <span className="terminal-nav__glyph" aria-hidden="true">
-                  →
-                </span>
+              <Link
+                key={route.href}
+                href={route.href}
+                aria-current={pathname === route.href ? 'page' : undefined}
+                className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'app-shell__nav-link')}
+              >
+                {route.label}
               </Link>
             ))}
           </nav>
-        </aside>
 
-        <div className="terminal-workspace terminal-workspace--bounded">
-          <header aria-label="Terminal status bar" className="terminal-status-bar">
-            <div className="terminal-status-bar__group">
-              <span className="terminal-status-pill">LIVE</span>
-              <span className="terminal-status-copy">Trading desk online</span>
-            </div>
-            <div className="terminal-status-bar__group terminal-status-bar__group--right">
-              <span className="terminal-status-copy">Terminal chrome</span>
-              <span className="terminal-status-pill terminal-status-pill--muted">SYNCED</span>
-            </div>
-          </header>
-
-          <main className="terminal-viewport terminal-viewport--scroll">{children}</main>
+          <p className="app-shell__nav-note">Journal-linked route switcher</p>
         </div>
+
+        <main className="app-shell__content">
+          <div className="app-shell__canvas app-shell__canvas--scroll">{children}</div>
+        </main>
       </div>
     </div>
   );
