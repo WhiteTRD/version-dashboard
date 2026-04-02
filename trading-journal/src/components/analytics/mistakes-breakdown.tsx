@@ -1,32 +1,25 @@
 import type { MistakeBreakdownRow } from '@/lib/repositories/analytics-repository';
 
-type MistakesBreakdownProps = {
-  rows: MistakeBreakdownRow[];
-};
+type MistakesBreakdownProps = { rows: MistakeBreakdownRow[]; };
 
 export function MistakesBreakdown({ rows }: MistakesBreakdownProps) {
   const maxCount = Math.max(...rows.map((row) => row.count), 1);
 
   return (
-    <section className="rounded-3xl border border-white/10 bg-[rgba(8,12,18,0.82)] p-5 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]">
-      <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Mistakes breakdown</h2>
+    <section className="panel">
+      <p className="text-meta">Mistakes breakdown</p>
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No recorded mistakes yet.</p>
+        <p style={{ marginTop: '12px', fontSize: '13px', color: 'var(--text-muted)' }}>No recorded mistakes yet.</p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul style={{ marginTop: '12px', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {rows.map((row) => (
-            <li key={row.name} className="space-y-2">
-              <div className="flex items-center justify-between text-sm text-slate-300">
-                <span className="font-medium text-slate-50">{row.name}</span>
-                <span>
-                  {row.count} trades · {row.tradeRate.toFixed(1)}%
-                </span>
+            <li key={row.name}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                <span style={{ fontWeight: 600 }}>{row.name}</span>
+                <span style={{ color: 'var(--text-muted)' }}>{row.count} trades · {row.tradeRate.toFixed(1)}%</span>
               </div>
-              <div className="h-2 rounded-full bg-white/10">
-                <div
-                  className="h-2 rounded-full bg-[rgba(255,214,10,0.82)]"
-                  style={{ width: `${(row.count / maxCount) * 100}%` }}
-                />
+              <div style={{ height: '6px', marginTop: '6px', background: 'var(--bg-input)' }}>
+                <div style={{ height: '100%', background: 'var(--accent-yellow)', width: `${(row.count / maxCount) * 100}%` }} />
               </div>
             </li>
           ))}

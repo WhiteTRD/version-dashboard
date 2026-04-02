@@ -1,55 +1,30 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { SetupCard } from '@/components/setups/setup-card';
-import { SetupStatsTable } from '@/components/setups/setup-stats-table';
-import type { ArtifactRouteState } from '@/lib/artifact-route';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-export type SetupGalleryItem = {
-  id: string;
-  setupId?: number | null;
-  name: string;
-  description?: string | null;
-  coverImage?: string | null;
-  tradeCount?: number;
-  winRate?: number;
-  avgRR?: number;
-  netProfitPercent?: number;
-  followPlanRate?: number;
-};
+import { SetupArtifactDialog, type SetupSubmission } from '@/components/setups/setup-artifact-dialog';
+import type { ArtifactRouteState } from '@/lib/artifact-route';
+import { nextArtifactSearch } from '@/lib/artifact-route';
+import type { SetupCatalogItem } from '@/lib/catalog-types';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 type SetupGalleryProps = {
-  setups: SetupGalleryItem[];
-  onSubmit?: (input: {
-    id?: number;
-    name: string;
-    description?: string | null;
-    coverImage?: string | null;
-  }) => Promise<unknown> | unknown;
+  setups: SetupCatalogItem[];
+  onSubmit?: (input: SetupSubmission) => Promise<unknown> | unknown;
   artifactRoute?: ArtifactRouteState;
 };
 
-type SetupDraft = {
-  id?: number;
-  name: string;
-  description: string;
-  coverImage: string;
+const emptyArtifactRoute: ArtifactRouteState = {
+  tradeId: null,
+  createTrade: false,
+  setupId: null,
+  createSetup: false,
+  pairId: null,
+  createPair: false,
 };
 
-const emptyDraft: SetupDraft = {
-  name: '',
-  description: '',
-  coverImage: '',
-};
-
-const sortSetups = (setups: SetupGalleryItem[]) => [...setups].sort((left, right) => left.name.localeCompare(right.name));
-
-const toDraft = (setup: SetupGalleryItem): SetupDraft => ({
-  id: setup.setupId ?? undefined,
-  name: setup.name,
-  description: setup.description ?? '',
-  coverImage: setup.coverImage ?? '',
-});
+const sortSetups = (setups: SetupCatalogItem[]) => [...setups].sort((left, right) => left.name.localeCompare(right.name));
 
 const resolveNullableStringField = (
   record: { description?: unknown; coverImage?: unknown },
@@ -64,187 +39,233 @@ const resolveNullableStringField = (
   return typeof value === 'string' || value === null ? value : fallback;
 };
 
-export function SetupGallery({ setups, onSubmit }: SetupGalleryProps) {
+export function SetupGallery({ setups, onSubmit, artifactRoute = emptyArtifactRoute }: SetupGalleryProps) {
   const [items, setItems] = useState(() => sortSetups(setups));
-  const [selectedSetupId, setSelectedSetupId] = useState<number | null>(setups[0]?.setupId ?? null);
-  const [name, setName] = useState(setups[0]?.name ?? '');
-  const [description, setDescription] = useState(setups[0]?.description ?? '');
-  const [coverImage, setCoverImage] = useState(setups[0]?.coverImage ?? '');
-  const [isSaving, setIsSaving] = useState(false);
-  const selectedSetup = selectedSetupId === null ? null : items.find((setup) => setup.setupId === selectedSetupId) ?? null;
+  const [query, setQuery] = useState('');
+  const createArtifactDismissedRef = useRef(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const applyDraft = (draft: SetupDraft) => {
-    setSelectedSetupId(draft.id ?? null);
-    setName(draft.name);
-    setDescription(draft.description);
-    setCoverImage(draft.coverImage);
+  useEffect(() => {
+    setItems(sortSetups(setups));
+  }, [setups]);
+
+  useEffect(() => {
+    if (artifactRoute.createSetup) {
+      createArtifactDismissedRef.current = false;
+    }
+  }, [artifactRoute.createSetup]);
+
+  const pushArtifactRoute = (patch: Partial<Record<keyof ArtifactRouteState, string | number | boolean | null>>) => {
+    const nextSearch = nextArtifactSearch(new URLSearchParams(searchParams.toString()), patch);
+    router.push(nextSearch ? `${pathname}?${nextSearch}` : pathname);
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const visibleItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
 
+    if (!normalizedQuery) {
+      return items;
+    }
+
+    return items.filter((setup) =>
+      `${setup.name} ${setup.description ?? ''}`.toLowerCase().includes(normalizedQuery),
+    );
+  }, [items, query]);
+
+  const selectedSetup = artifactRoute.createSetup
+    ? null
+    : artifactRoute.setupId === null
+      ? null
+      : items.find((setup) => setup.setupId === artifactRoute.setupId) ?? null;
+
+  const handleSaveSetup = async (input: SetupSubmission) => {
     if (!onSubmit) {
       return;
     }
 
-    setIsSaving(true);
+    const savedSetup = await onSubmit(input);
 
-    try {
-      const submission = {
-        id: selectedSetupId ?? undefined,
-        name,
-        description,
-        coverImage,
+    if (
+      savedSetup &&
+      typeof savedSetup === 'object' &&
+      'id' in savedSetup &&
+      typeof savedSetup.id === 'number' &&
+      'name' in savedSetup &&
+      typeof savedSetup.name === 'string'
+    ) {
+      const savedSetupRecord = savedSetup as {
+        id: number;
+        name: string;
+        description?: unknown;
+        coverImage?: unknown;
       };
-      const savedSetup = await onSubmit(submission);
+      const existingSetup = items.find((setup) => setup.setupId === savedSetup.id);
+      const nextSetup: SetupCatalogItem = {
+        id: String(savedSetupRecord.id),
+        setupId: savedSetupRecord.id,
+        name: savedSetupRecord.name,
+        description: resolveNullableStringField(savedSetupRecord, 'description', existingSetup?.description ?? null),
+        coverImage: resolveNullableStringField(savedSetupRecord, 'coverImage', existingSetup?.coverImage ?? null),
+        tradeCount: existingSetup?.tradeCount ?? 0,
+        winRate: existingSetup?.winRate ?? 0,
+        avgRR: existingSetup?.avgRR ?? 0,
+        netProfitPercent: existingSetup?.netProfitPercent ?? 0,
+        followPlanRate: existingSetup?.followPlanRate ?? 0,
+      };
 
-      if (
-        savedSetup &&
-        typeof savedSetup === 'object' &&
-        'id' in savedSetup &&
-        typeof savedSetup.id === 'number' &&
-        'name' in savedSetup &&
-        typeof savedSetup.name === 'string'
-      ) {
-        const savedSetupRecord = savedSetup as {
-          id: number;
-          name: string;
-          description?: unknown;
-          coverImage?: unknown;
-        };
-        const existingSetup = items.find((setup) => setup.setupId === savedSetup.id);
-        const nextSetup: SetupGalleryItem = {
-          id: String(savedSetupRecord.id),
-          setupId: savedSetupRecord.id,
-          name: savedSetupRecord.name,
-          description: resolveNullableStringField(savedSetupRecord, 'description', existingSetup?.description ?? null),
-          coverImage: resolveNullableStringField(savedSetupRecord, 'coverImage', existingSetup?.coverImage ?? null),
-          tradeCount: existingSetup?.tradeCount ?? 0,
-          winRate: existingSetup?.winRate ?? 0,
-          avgRR: existingSetup?.avgRR ?? 0,
-          netProfitPercent: existingSetup?.netProfitPercent ?? 0,
-          followPlanRate: existingSetup?.followPlanRate ?? 0,
-        };
+      setItems((current) => {
+        const remaining = current.filter((setup) => setup.setupId !== nextSetup.setupId);
+        return sortSetups([...remaining, nextSetup]);
+      });
 
-        setItems((current) => {
-          const remaining = current.filter((setup) => setup.setupId !== nextSetup.setupId);
-          return sortSetups([...remaining, nextSetup]);
+      if (artifactRoute.createSetup && !createArtifactDismissedRef.current) {
+        pushArtifactRoute({
+          createSetup: false,
+          setupId: nextSetup.setupId,
         });
-        applyDraft(toDraft(nextSetup));
       }
-    } finally {
-      setIsSaving(false);
     }
+
+    return savedSetup;
   };
 
   return (
-    <section className="grid gap-4 xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)]">
-      <section className="rounded-3xl border border-white/10 bg-[rgba(8,12,18,0.82)] p-5 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]">
-        <div className="flex items-end justify-between gap-3">
+    <section className="space-y-4">
+      <section
+        aria-label="Setup registry"
+        className="rounded-3xl border border-border/70 bg-background/70 p-5 shadow-[0_0_0_1px_hsl(var(--foreground)/0.04)_inset]"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">Registry</p>
-            <h2 className="text-2xl font-semibold tracking-tight text-slate-50">Setup registry</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-muted-foreground">Registry</p>
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">Setup registry</h2>
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+              Artifact-first playbook catalog with search, performance context, and route-driven setup dossiers.
+            </p>
           </div>
           <button
             type="button"
-            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-slate-300 transition hover:border-[rgba(143,255,208,0.3)] hover:text-slate-50"
-            onClick={() => applyDraft(emptyDraft)}
+            aria-haspopup="dialog"
+            aria-expanded={artifactRoute.createSetup ? 'true' : 'false'}
+            className="rounded-full border border-border/70 bg-muted/50 px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-muted"
+            onClick={() =>
+              pushArtifactRoute({
+                setupId: null,
+                createSetup: true,
+              })
+            }
           >
             New setup
           </button>
         </div>
 
-        <ul aria-label="Setup registry" className="mt-5 space-y-2">
-          {items.map((setup) => {
-            const isSelected = setup.setupId === selectedSetupId;
-
-            return (
-              <li key={setup.id}>
-                <button
-                  type="button"
-                  className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
-                    isSelected
-                      ? 'border-[rgba(143,255,208,0.32)] bg-[rgba(143,255,208,0.08)]'
-                      : 'border-white/10 bg-white/[0.03] hover:border-white/20'
-                  }`}
-                  onClick={() => applyDraft(toDraft(setup))}
-                  aria-label={`Select ${setup.name} setup`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold tracking-tight text-slate-50">{setup.name}</p>
-                      <p className="mt-1 truncate text-xs uppercase tracking-[0.18em] text-slate-500">
-                        {setup.tradeCount ?? 0} trades
-                      </p>
-                    </div>
-                    <div className="text-right text-xs uppercase tracking-[0.18em] text-slate-400">
-                      <p>{setup.avgRR?.toFixed(2) ?? '0.00'}R</p>
-                      <p className="mt-1">{setup.winRate?.toFixed(1) ?? '0.0'}%</p>
-                    </div>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="space-y-4 rounded-3xl border border-white/10 bg-[rgba(8,12,18,0.82)] p-5 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]">
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">Editor</p>
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-50">
-            {selectedSetup ? 'Setup details' : 'New setup draft'}
-          </h2>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/30 p-3">
+          <label className="flex min-w-[16rem] flex-1 items-center gap-3 rounded-2xl border border-border/70 bg-background/80 px-4 py-3">
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Search</span>
+            <input
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              placeholder="Find a setup by name or notes"
+            />
+          </label>
+          <div className="rounded-full border border-border/70 bg-background/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            {visibleItems.length} visible
+          </div>
         </div>
 
-        <SetupCard setup={selectedSetup} />
-        <SetupStatsTable setup={selectedSetup} />
+        <div className="mt-5 overflow-hidden rounded-2xl border border-border/70 bg-background/70">
+          <Table aria-label="Setups registry" className="table-fixed border-separate border-spacing-0 [&_tr:not(:last-child)_td]:border-b [&_tr:not(:last-child)_th]:border-b">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="h-12 border-b border-border/70 bg-muted/40 px-4 text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                  Setup
+                </TableHead>
+                <TableHead className="h-12 border-b border-border/70 bg-muted/40 px-4 text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                  Description
+                </TableHead>
+                <TableHead className="h-12 border-b border-border/70 bg-muted/40 px-4 text-right text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                  Performance
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {visibleItems.length ? (
+                visibleItems.map((setup) => {
+                  const isActive = setup.setupId !== null && setup.setupId === artifactRoute.setupId;
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <label className="block space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Setup name</span>
-            <input
-              aria-label="Setup name"
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-[rgba(15,21,32,0.92)] px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-              placeholder="Breakout continuation"
-            />
-          </label>
-
-          <label className="block space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Description</span>
-            <textarea
-              aria-label="Description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              className="min-h-28 w-full rounded-2xl border border-white/10 bg-[rgba(15,21,32,0.92)] px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-              placeholder="Execution notes and context."
-            />
-          </label>
-
-          <label className="block space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Cover image</span>
-            <input
-              aria-label="Cover image"
-              type="text"
-              value={coverImage}
-              onChange={(event) => setCoverImage(event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-[rgba(15,21,32,0.92)] px-4 py-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-              placeholder="https://"
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={isSaving || !onSubmit}
-            className="rounded-full border border-[rgba(143,255,208,0.34)] bg-[rgba(143,255,208,0.12)] px-5 py-2.5 text-sm font-semibold uppercase tracking-[0.18em] text-emerald-100 transition disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSaving ? 'Saving...' : selectedSetup ? 'Update setup' : 'Save setup'}
-          </button>
-        </form>
+                  return (
+                    <TableRow
+                      key={setup.id}
+                      data-state={isActive ? 'selected' : undefined}
+                      className="border-0 bg-transparent hover:bg-muted/30"
+                    >
+                      <TableCell className="px-4 py-3 align-top">
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          aria-label={`Open ${setup.name} setup`}
+                          className="space-y-1 text-left"
+                          onClick={() =>
+                            pushArtifactRoute({
+                              createSetup: false,
+                              setupId: setup.setupId,
+                            })
+                          }
+                        >
+                          <span className="block text-sm font-semibold text-foreground">{setup.name}</span>
+                          <span className="block text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                            {setup.tradeCount ?? 0} linked trades
+                          </span>
+                        </button>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 align-top text-sm text-muted-foreground">
+                        {setup.description?.trim() ? setup.description : 'Playbook details still pending.'}
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right align-top">
+                        <div className="space-y-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                          <p>{setup.avgRR?.toFixed(2) ?? '0.00'}R avg RR</p>
+                          <p>{setup.winRate?.toFixed(1) ?? '0.0'}% win rate</p>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              ) : (
+                <TableRow className="border-0 hover:bg-transparent">
+                  <TableCell colSpan={3} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                    No setups match the current search.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </section>
+
+      {artifactRoute.createSetup || selectedSetup ? (
+        <SetupArtifactDialog
+          open
+          mode={artifactRoute.createSetup ? 'create' : 'edit'}
+          setup={selectedSetup}
+          onSubmit={handleSaveSetup}
+          onOpenChange={(next) => {
+            if (!next) {
+              if (artifactRoute.createSetup) {
+                createArtifactDismissedRef.current = true;
+              }
+              pushArtifactRoute(
+                artifactRoute.createSetup
+                  ? { createSetup: false }
+                  : { setupId: null },
+              );
+            }
+          }}
+        />
+      ) : null}
     </section>
   );
 }

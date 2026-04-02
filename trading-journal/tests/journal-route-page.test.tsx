@@ -51,7 +51,9 @@ test('parses search params and forwards journal artifact route state to JournalP
 
   expect(mocks.listTrades).toHaveBeenCalledTimes(1);
   expect(mocks.journalPage).toHaveBeenCalledTimes(1);
-  expect(mocks.journalPage.mock.calls[0][0]).toEqual(
+  const journalPageProps = ((mocks.journalPage.mock.calls as unknown) as Array<[unknown]>)[0]?.[0];
+
+  expect(journalPageProps).toEqual(
     expect.objectContaining({
       artifactRoute: {
         tradeId: 115,
@@ -61,6 +63,36 @@ test('parses search params and forwards journal artifact route state to JournalP
         pairId: null,
         createPair: false,
       },
+    }),
+  );
+});
+
+test('forwards missing setup as empty linked context instead of a display placeholder', async () => {
+  mocks.listTrades.mockResolvedValue([
+    {
+      id: 116,
+      dateTime: new Date('2025-01-10T09:30:00Z'),
+      pair: 'ETHUSDT',
+      position: 'SHORT',
+      riskPercent: 1,
+      rrRatio: -1,
+      followPlan: false,
+      isWin: false,
+      profitPercent: -1,
+      setup: null,
+      mistakes: [],
+      artifact: null,
+    },
+  ]);
+
+  const page = await JournalRoutePage({ searchParams: {} });
+  render(page);
+
+  const journalPageProps = ((mocks.journalPage.mock.calls as unknown) as Array<[unknown]>)[0]?.[0];
+
+  expect(journalPageProps).toEqual(
+    expect.objectContaining({
+      trades: [expect.objectContaining({ setup: '' })],
     }),
   );
 });

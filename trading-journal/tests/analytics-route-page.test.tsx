@@ -85,7 +85,7 @@ test('loads analytics view data and renders dashboard sections', async () => {
   render(page);
 
   expect(mocks.getAnalyticsViewData).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('Performance board')).toBeInTheDocument();
+  expect(screen.getByText(/Analytics \/ Performance board/i)).toBeInTheDocument();
   expect(screen.getByLabelText('Equity curve chart')).toBeInTheDocument();
   expect(screen.getByText('Late entry')).toBeInTheDocument();
   expect(screen.getByRole('table', { name: 'Pair performance table' })).toBeInTheDocument();

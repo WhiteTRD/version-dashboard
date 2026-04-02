@@ -33,8 +33,9 @@ test('loads dedicated positions data and renders long/short analytics table', as
   render(page);
 
   expect(mocks.getPositionsViewData).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('Direction board')).toBeInTheDocument();
-  expect(screen.getByText('4 total trades')).toBeInTheDocument();
+  expect(screen.getByText(/Positions \/ Direction/i)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Positions' })).toBeInTheDocument();
+  expect(screen.getByText(/Dedicated view for directional edge/i)).toBeInTheDocument();
   expect(screen.getByRole('table', { name: 'Direction stats table' })).toBeInTheDocument();
   expect(screen.getByText('+2.4%')).toBeInTheDocument();
 });

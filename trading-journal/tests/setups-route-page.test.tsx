@@ -52,7 +52,9 @@ test('parses search params and forwards setup artifact route state to SetupGalle
 
   expect(mocks.listSetupSummaries).toHaveBeenCalledTimes(1);
   expect(mocks.setupGallery).toHaveBeenCalledTimes(1);
-  expect(mocks.setupGallery.mock.calls[0][0]).toEqual(
+  const setupGalleryProps = ((mocks.setupGallery.mock.calls as unknown) as Array<[unknown]>)[0]?.[0];
+
+  expect(setupGalleryProps).toEqual(
     expect.objectContaining({
       artifactRoute: {
         tradeId: null,

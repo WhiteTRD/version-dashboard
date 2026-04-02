@@ -2,11 +2,19 @@
 
 import { useRef } from 'react';
 
+import { Button } from '@/components/ui/button';
+
 export type ArtifactQuickBlockType = 'timeframe' | 'text' | 'checklist' | 'callout' | 'divider' | 'gallery';
 
 type ArtifactToolbarProps = {
   onAddBlock: (type: ArtifactQuickBlockType) => void;
-  onUploadFiles: (files: File[]) => Promise<void>;
+  onUploadFiles?: (files: File[]) => Promise<void> | void;
+  blockTypes?: ArtifactQuickBlockType[];
+  title?: string;
+  description?: string;
+  uploadLabel?: string;
+  showUpload?: boolean;
+  ariaLabel?: string;
 };
 
 const quickAddBlocks: { type: ArtifactQuickBlockType; label: string }[] = [
@@ -18,52 +26,58 @@ const quickAddBlocks: { type: ArtifactQuickBlockType; label: string }[] = [
   { type: 'gallery', label: 'Gallery' },
 ];
 
-export function ArtifactToolbar({ onAddBlock, onUploadFiles }: ArtifactToolbarProps) {
+export function ArtifactToolbar({
+  onAddBlock,
+  onUploadFiles,
+  blockTypes = quickAddBlocks.map((option) => option.type),
+  title = 'Artifact tools',
+  description = 'Shape the artifact with evidence, notes, and structure.',
+  uploadLabel = 'Upload image',
+  showUpload = true,
+  ariaLabel = 'Artifact tools',
+}: ArtifactToolbarProps) {
   const uploadRef = useRef<HTMLInputElement | null>(null);
+  const visibleBlocks = quickAddBlocks.filter((option) => blockTypes.includes(option.type));
 
   return (
     <section
-      aria-label="Review tools"
-      className="sticky top-0 z-20 rounded-[28px] border border-slate-800 bg-slate-950/95 p-4 shadow-[0_24px_80px_rgba(15,23,42,0.35)] backdrop-blur"
+      aria-label={ariaLabel}
+      className="rounded-3xl border border-border/70 bg-muted/30 p-4 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur"
     >
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-cyan-300/75">Review tools</p>
-          <p className="text-sm text-slate-400">Shape the narrative with notes, structure, and screenshots.</p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-muted-foreground">{title}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => uploadRef.current?.click()}
-          className="rounded-full border border-cyan-500/40 bg-cyan-500/12 px-3.5 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-cyan-100 transition hover:border-cyan-400/60 hover:bg-cyan-500/18"
-        >
-          Upload image
-        </button>
+        {showUpload && onUploadFiles ? (
+          <Button type="button" variant="outline" onClick={() => uploadRef.current?.click()}>
+            {uploadLabel}
+          </Button>
+        ) : null}
       </div>
+
       <div className="flex flex-wrap items-center gap-2">
-        {quickAddBlocks.map((option) => (
-          <button
-            key={option.type}
-            type="button"
-            onClick={() => onAddBlock(option.type)}
-            className="rounded-full border border-slate-700 bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-900 hover:text-white"
-          >
+        {visibleBlocks.map((option) => (
+          <Button key={option.type} type="button" variant="secondary" size="sm" onClick={() => onAddBlock(option.type)}>
             + {option.label}
-          </button>
+          </Button>
         ))}
-        <input
-          ref={uploadRef}
-          type="file"
-          multiple
-          accept="image/*"
-          className="sr-only"
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            if (files.length > 0) {
-              void onUploadFiles(files);
-            }
-            event.currentTarget.value = '';
-          }}
-        />
+        {showUpload && onUploadFiles ? (
+          <input
+            ref={uploadRef}
+            type="file"
+            multiple
+            accept="image/*"
+            className="sr-only"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              if (files.length > 0) {
+                void onUploadFiles(files);
+              }
+              event.currentTarget.value = '';
+            }}
+          />
+        ) : null}
       </div>
     </section>
   );

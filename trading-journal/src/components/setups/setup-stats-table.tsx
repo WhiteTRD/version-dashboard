@@ -26,19 +26,19 @@ export function SetupStatsTable({ setup }: SetupStatsTableProps) {
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[rgba(15,21,32,0.92)]">
-      <table className="min-w-full divide-y divide-white/10" aria-label="Selected setup stats">
-        <thead className="bg-white/5">
-          <tr className="text-left text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
+    <div className="overflow-hidden rounded-2xl border border-border/70 bg-background/70">
+      <table className="min-w-full divide-y divide-border/70" aria-label="Selected setup stats">
+        <thead className="bg-muted/40">
+          <tr className="text-left text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
             <th className="px-4 py-3">Metric</th>
             <th className="px-4 py-3 text-right">Value</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/10">
+        <tbody className="divide-y divide-border/70">
           {rows.map((row) => (
-            <tr key={row.label} className="text-sm text-slate-300">
-              <th className="px-4 py-3 font-medium text-slate-400">{row.label}</th>
-              <td className="px-4 py-3 text-right font-semibold text-slate-100">{row.value}</td>
+            <tr key={row.label} className="text-sm text-foreground/90">
+              <th className="px-4 py-3 font-medium text-muted-foreground">{row.label}</th>
+              <td className="px-4 py-3 text-right font-semibold text-foreground">{row.value}</td>
             </tr>
           ))}
         </tbody>

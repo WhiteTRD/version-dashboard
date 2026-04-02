@@ -1,14 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import type { JournalTrade } from '@/components/journal/journal-page';
+import { nextArtifactSearch } from '@/lib/artifact-route';
 
 type TradesTableProps = {
   trades: JournalTrade[];
-  selectedTradeId?: number | null;
-  onSelectTrade?: (tradeId: number) => void;
-  onOpenArtifact?: (tradeId: number) => void;
+  activeTradeId?: number | null;
 };
 
 const columns = ['Trade', 'Date & Time', 'Pair', 'Setup', 'Position', 'Risk, %', 'RR ratio', 'Follow plan', 'Win', 'Profit, %', 'Mistakes'];
@@ -62,8 +62,16 @@ function compareValues(a: JournalTrade, b: JournalTrade, key: SortKey) {
   return String(a[key]).localeCompare(String(b[key]));
 }
 
-export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onOpenArtifact }: TradesTableProps) {
+export function TradesTable({ trades, activeTradeId = null }: TradesTableProps) {
   const [sortState, setSortState] = useState<SortState>({ key: 'dateTimeIso', direction: 'desc' });
+  const [hasMounted, setHasMounted] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   const sortedTrades = useMemo(() => {
     return [...trades].sort((left, right) => {
@@ -71,6 +79,15 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
       return sortState.direction === 'asc' ? comparison : -comparison;
     });
   }, [sortState.direction, sortState.key, trades]);
+
+  const openTradeArtifact = (tradeId: number) => {
+    const nextSearch = nextArtifactSearch(new URLSearchParams(searchParams.toString()), {
+      tradeId,
+      createTrade: false,
+    });
+
+    router.push(nextSearch ? `${pathname}?${nextSearch}` : pathname);
+  };
 
   function handleSort(column: string) {
     const sortKey = columnSortMap[column];
@@ -92,7 +109,6 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
     return new Intl.DateTimeFormat('en-US', {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: 'UTC',
     }).format(new Date(dateTimeIso));
   }
 
@@ -141,7 +157,7 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
               </tr>
             ) : (
               sortedTrades.map((trade) => {
-                const isSelected = selectedTradeId === trade.id;
+                const isSelected = activeTradeId === trade.id;
 
                 return (
                   <tr
@@ -151,18 +167,11 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
                     className={`cursor-pointer border-b border-slate-100 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-300 ${
                       isSelected ? 'bg-slate-100' : 'hover:bg-slate-50 focus-visible:bg-slate-100'
                     }`}
-                    onClick={() => onSelectTrade?.(trade.id)}
+                    onClick={() => openTradeArtifact(trade.id)}
                     onKeyDown={(event) => {
-                      if (event.key === ' ') {
+                      if (event.key === ' ' || event.key === 'Enter') {
                         event.preventDefault();
-                        onSelectTrade?.(trade.id);
-                        return;
-                      }
-
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        onSelectTrade?.(trade.id);
-                        onOpenArtifact?.(trade.id);
+                        openTradeArtifact(trade.id);
                       }
                     }}
                   >
@@ -173,8 +182,7 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
-                            onSelectTrade?.(trade.id);
-                            onOpenArtifact?.(trade.id);
+                            openTradeArtifact(trade.id);
                           }}
                           aria-label={`Open artifact for trade ${trade.id}`}
                           className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 focus-visible:ring-offset-1"
@@ -183,9 +191,11 @@ export function TradesTable({ trades, selectedTradeId = null, onSelectTrade, onO
                         </button>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-sm text-slate-600">{formatTradeDateTime(trade.dateTimeIso)}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">
+                      <time dateTime={trade.dateTimeIso}>{hasMounted ? formatTradeDateTime(trade.dateTimeIso) : '—'}</time>
+                    </td>
                     <td className="px-4 py-4 text-sm text-slate-600">{trade.pair}</td>
-                    <td className="px-4 py-4 text-sm text-slate-600">{trade.setup}</td>
+                    <td className="px-4 py-4 text-sm text-slate-600">{trade.setup || '—'}</td>
                     <td className="px-4 py-4 text-sm text-slate-600">{trade.position}</td>
                     <td className="px-4 py-4 text-sm text-slate-600">{trade.riskPercent}%</td>
                     <td className="px-4 py-4 text-sm text-slate-600">{trade.rrRatio}</td>

@@ -2,42 +2,40 @@ import type { MarketTypeBreakdownRow } from '@/lib/repositories/analytics-reposi
 
 type MarketTypeBreakdownProps = {
   rows: MarketTypeBreakdownRow[];
+  ariaLabel?: string;
 };
 
 const formatPercent = (value: number) => `${value.toFixed(1)}%`;
 
-export function MarketTypeBreakdown({ rows }: MarketTypeBreakdownProps) {
+export function MarketTypeBreakdown({ rows, ariaLabel = 'Market type breakdown table' }: MarketTypeBreakdownProps) {
   return (
-    <section className="rounded-3xl border border-white/10 bg-[rgba(8,12,18,0.82)] p-5 shadow-[0_0_0_1px_rgba(143,255,208,0.04)_inset]">
-      <div className="space-y-1">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Market type breakdown</h2>
-        <p className="text-sm leading-6 text-slate-400">FX and crypto edge split derived from the pair registry.</p>
-      </div>
+    <section className="panel">
+      <p className="text-meta">Market type breakdown</p>
+      <p style={{ marginTop: '4px', fontSize: '13px', color: 'var(--text-muted)' }}>FX and crypto edge split.</p>
 
       {rows.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No market-type performance yet.</p>
+        <p style={{ marginTop: '12px', fontSize: '13px', color: 'var(--text-muted)' }}>No market-type performance yet.</p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-white/10">
-          <table className="min-w-full divide-y divide-white/10" aria-label="Market type breakdown table">
-            <thead className="bg-white/5">
-              <tr className="text-left text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                <th className="px-4 py-3">Market</th>
-                <th className="px-4 py-3">Trades</th>
-                <th className="px-4 py-3">Win rate</th>
-                <th className="px-4 py-3">Avg RR</th>
-                <th className="px-4 py-3">Net profit %</th>
+        <div className="table-wrap" style={{ marginTop: '12px' }}>
+          <table aria-label={ariaLabel}>
+            <thead>
+              <tr>
+                <th>Market</th>
+                <th>Trades</th>
+                <th>Win rate</th>
+                <th>Avg RR</th>
+                <th>Net profit %</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
+            <tbody>
               {rows.map((row) => (
-                <tr key={row.marketType} className="text-sm text-slate-300">
-                  <td className="px-4 py-3 font-medium text-slate-50">{row.marketType}</td>
-                  <td className="px-4 py-3">{row.trades}</td>
-                  <td className="px-4 py-3">{formatPercent(row.winRate)}</td>
-                  <td className="px-4 py-3">{row.avgRR.toFixed(2)}R</td>
-                  <td className="px-4 py-3">
-                    {row.netProfitPercent >= 0 ? '+' : ''}
-                    {formatPercent(row.netProfitPercent)}
+                <tr key={row.marketType}>
+                  <td style={{ fontWeight: 600 }}>{row.marketType}</td>
+                  <td>{row.trades}</td>
+                  <td>{formatPercent(row.winRate)}</td>
+                  <td>{row.avgRR.toFixed(2)}R</td>
+                  <td className={row.netProfitPercent >= 0 ? 'text-win' : 'text-loss'}>
+                    {row.netProfitPercent >= 0 ? '+' : ''}{formatPercent(row.netProfitPercent)}
                   </td>
                 </tr>
               ))}

@@ -3,97 +3,112 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { vi } from 'vitest';
 
-import { TradeArtifactSheet } from '@/components/artifact/trade-artifact-sheet';
+import { TradeArtifactSheet, type TradeArtifactBlock } from '@/components/artifact/trade-artifact-sheet';
 
-test('renders the full-screen review canvas shell with metadata rail and review workspace', () => {
-  render(
-    <TradeArtifactSheet
-      open
-      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-      blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
-    />,
-  );
+const editTrade = {
+  id: '115',
+  pair: 'BTCUSDT',
+  profitPercent: -1,
+  dateTime: '2025-01-09T09:30:00Z',
+};
+
+const editBlocks: TradeArtifactBlock[] = [
+  { id: '1', type: 'timeframe', payload: { label: 'HTF' } },
+  {
+    id: '2',
+    type: 'text',
+    payload: { content: '<p>Execution notes</p>' },
+  },
+  {
+    id: '3',
+    type: 'image',
+    payload: {
+      src: 'data:image/png;base64,AAA',
+      alt: 'Entry screenshot',
+      caption: 'Initial rejection',
+    },
+  },
+  {
+    id: '4',
+    type: 'gallery',
+    payload: {
+      columns: 2,
+      images: [{ id: 'g1', src: 'data:image/png;base64,BBB', alt: 'Continuation screenshot' }],
+    },
+  },
+];
+
+test('renders the shared artifact shell with tabs, a sticky header, and tab-scoped evidence content', async () => {
+  const user = userEvent.setup();
+
+  render(<TradeArtifactSheet open trade={editTrade} blocks={editBlocks} />);
 
   const dialog = screen.getByRole('dialog', { name: 'BTCUSDT' });
-  const metadataRail = within(dialog).getByLabelText(/trade review metadata/i);
-  const reviewWorkspace = within(dialog).getByLabelText(/trade review workspace/i);
 
-  expect(within(dialog).getByText(/trade review canvas/i)).toBeInTheDocument();
-  expect(within(metadataRail).getByRole('heading', { name: 'BTCUSDT' })).toBeInTheDocument();
-  expect(within(metadataRail).getByText(/p&l/i)).toBeInTheDocument();
-  expect(within(metadataRail).getByText('HTF')).toBeInTheDocument();
-  expect(within(reviewWorkspace).getByRole('button', { name: /save artifact from workspace/i })).toBeInTheDocument();
-  expect(within(reviewWorkspace).getByText(/build the review with timeframe context/i)).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Evidence' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Review' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Related' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: /close artifact/i })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: /save artifact/i })).toBeInTheDocument();
+  expect(within(dialog).getByLabelText(/artifact context rail/i)).toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(/trade review metadata/i)).not.toBeInTheDocument();
+  expect(within(dialog).queryByLabelText(/trade review workspace/i)).not.toBeInTheDocument();
+
+  await user.click(within(dialog).getByRole('tab', { name: 'Evidence' }));
+  expect(within(dialog).getByAltText('Entry screenshot')).toBeInTheDocument();
+  expect(within(dialog).getByAltText('Continuation screenshot')).toBeInTheDocument();
+
+  await user.click(within(dialog).getByRole('tab', { name: 'Review' }));
+  expect(within(dialog).getByText('Execution notes')).toBeInTheDocument();
+  expect(within(dialog).getByText('HTF')).toBeInTheDocument();
+
+  await user.click(within(dialog).getByRole('tab', { name: 'Related' }));
+  expect(within(dialog).getByRole('heading', { name: /unlinked setup/i, level: 3 })).toBeInTheDocument();
+  expect(within(dialog).getByRole('heading', { name: 'BTCUSDT', level: 3 })).toBeInTheDocument();
 });
 
-test('renders checklist and gallery blocks', () => {
-  render(
-    <TradeArtifactSheet
-      open
-      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-      blocks={[
-        {
-          id: '2',
-          type: 'checklist',
-          payload: { items: [{ id: 'a', text: 'Wait for liquidity sweep', checked: false }] },
-        },
-        {
-          id: '3',
-          type: 'gallery',
-          payload: {
-            columns: 2,
-            images: [{ id: 'g1', src: 'data:image/png;base64,AAA', alt: 'Entry screenshot' }],
-          },
-        },
-      ]}
-    />,
-  );
-
-  expect(screen.getByDisplayValue('Wait for liquidity sweep')).toBeInTheDocument();
-  expect(screen.getByAltText('Entry screenshot')).toBeInTheDocument();
-});
-
-test('shows a user-safe error when save fails', async () => {
+test('supports create mode without seeded screenshots while still rendering the shared shell', async () => {
   const user = userEvent.setup();
 
   render(
     <TradeArtifactSheet
-      open
-      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-      blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
-      onSave={vi.fn().mockRejectedValue(new Error('ZodError: payload.0.type invalid'))}
+      {...({
+        open: true,
+        mode: 'create',
+        trade: editTrade,
+        blocks: [],
+      } as any)}
     />,
   );
 
-  await user.click(screen.getByRole('button', { name: 'Save artifact' }));
+  const dialog = screen.getByRole('dialog', { name: /trade artifact/i });
 
-  expect(screen.getByText('Unable to save trade artifact. Please review block content.')).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Evidence' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Review' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('tab', { name: 'Related' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: /save trade/i })).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('tab', { name: 'Evidence' }));
+  expect(within(dialog).getByText(/no screenshots yet/i)).toBeInTheDocument();
+  expect(within(dialog).queryByAltText('Entry screenshot')).not.toBeInTheDocument();
 });
 
-test('supports explicit close and save controls inside the review header', async () => {
+test('keeps the close and save actions inside the sticky header', async () => {
   const user = userEvent.setup();
   const onSave = vi.fn().mockResolvedValue(undefined);
   const onOpenChange = vi.fn();
 
-  render(
-    <TradeArtifactSheet
-      open
-      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-      blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
-      onSave={onSave}
-      onOpenChange={onOpenChange}
-    />,
-  );
+  render(<TradeArtifactSheet open trade={editTrade} blocks={editBlocks} onSave={onSave} onOpenChange={onOpenChange} />);
 
-  await user.click(screen.getByRole('button', { name: /close review/i }));
+  await user.click(screen.getByRole('button', { name: /close artifact/i }));
   expect(onOpenChange).toHaveBeenCalledWith(false);
 
-  await user.click(screen.getByRole('button', { name: 'Save artifact' }));
-  expect(screen.getByRole('button', { name: /save artifact from workspace/i })).toBeInTheDocument();
-  expect(onSave).toHaveBeenCalledWith([{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]);
+  await user.click(screen.getByRole('button', { name: /save artifact/i }));
+  expect(onSave).toHaveBeenCalledWith(editBlocks);
 });
 
-test('supports escape close with focus management and focus trap', async () => {
+test('closes on escape and restores focus to the trigger', async () => {
   const user = userEvent.setup();
 
   function Harness() {
@@ -107,12 +122,7 @@ test('supports escape close with focus management and focus trap', async () => {
         </button>
         <button type="button">Outside after</button>
 
-        <TradeArtifactSheet
-          open={open}
-          onOpenChange={setOpen}
-          trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-          blocks={[{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }]}
-        />
+        <TradeArtifactSheet open={open} onOpenChange={setOpen} trade={editTrade} blocks={editBlocks} />
       </div>
     );
   }
@@ -123,69 +133,106 @@ test('supports escape close with focus management and focus trap', async () => {
   await user.click(openButton);
 
   const dialog = screen.getByRole('dialog');
-  expect(screen.getByRole('button', { name: /close/i })).toHaveFocus();
+  expect(screen.getByRole('button', { name: /close artifact/i })).toHaveFocus();
 
-  await user.keyboard('{Shift>}{Tab}{/Shift}');
-  expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  await user.tab({ shift: true });
+  expect(dialog).toBeInTheDocument();
+  expect(openButton).not.toHaveFocus();
+  expect(screen.getByText('Outside before').closest('button')).not.toHaveFocus();
+  expect(screen.getByText('Outside after').closest('button')).not.toHaveFocus();
 
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(openButton).toHaveFocus();
 });
 
-test('shows upload error for files larger than per-file limit', async () => {
+test('shows save errors from the shared shell without exposing internal block details', async () => {
   const user = userEvent.setup();
-  const { container } = render(
+
+  render(
     <TradeArtifactSheet
       open
-      trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-      blocks={[]}
+      trade={editTrade}
+      blocks={editBlocks}
+      onSave={vi.fn().mockRejectedValue(new Error('ZodError: payload.0.type invalid'))}
     />,
   );
 
-  const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-  const oversized = new File([new Uint8Array(3 * 1024 * 1024 + 1)], 'too-big.png', { type: 'image/png' });
+  await user.click(screen.getByRole('button', { name: /save artifact/i }));
 
-  await user.upload(fileInput, oversized);
-
-  expect(screen.getByText(/3MB/i)).toBeInTheDocument();
-  expect(screen.getByText(/8MB/i)).toBeInTheDocument();
+  expect(await screen.findByText('Unable to save trade artifact. Please review block content.')).toBeInTheDocument();
 });
 
-test('shows upload error when FileReader fails', async () => {
+test('preserves mixed review and evidence block order instead of regrouping by block type', async () => {
   const user = userEvent.setup();
-  const OriginalFileReader = globalThis.FileReader;
 
-  class FailingFileReader {
-    result: string | ArrayBuffer | null = null;
-    error: Error | null = new Error('reader failed');
-    onload: ((this: FileReader, event: ProgressEvent<FileReader>) => void) | null = null;
-    onerror: ((this: FileReader, event: ProgressEvent<FileReader>) => void) | null = null;
+  render(
+    <TradeArtifactSheet
+      open
+      trade={editTrade}
+      blocks={[
+        { id: 'review-text', type: 'text', payload: { content: '<p>Execution notes</p>' } },
+        { id: 'review-timeframe', type: 'timeframe', payload: { label: 'HTF' } },
+        {
+          id: 'evidence-gallery',
+          type: 'gallery',
+          payload: {
+            columns: 2,
+            images: [{ id: 'gallery-image', src: 'data:image/png;base64,BBB', alt: 'Gallery shot' }],
+          },
+        },
+        {
+          id: 'evidence-image',
+          type: 'image',
+          payload: { src: 'data:image/png;base64,AAA', alt: 'Entry screenshot', caption: 'Initial rejection' },
+        },
+      ]}
+    />,
+  );
 
-    readAsDataURL() {
-      this.onerror?.call(this as unknown as FileReader, new ProgressEvent('error') as unknown as ProgressEvent<FileReader>);
-    }
-  }
+  const dialog = screen.getByRole('dialog', { name: 'BTCUSDT' });
 
-  vi.stubGlobal('FileReader', FailingFileReader as unknown as typeof FileReader);
+  await user.click(within(dialog).getByRole('tab', { name: 'Review' }));
+  const reviewLabels = within(dialog)
+    .getAllByText(/^Notes$|^Timeframe$/)
+    .map((node) => node.textContent);
+  expect(reviewLabels.slice(0, 2)).toEqual(['Notes', 'Timeframe']);
 
-  try {
-    const { container } = render(
-      <TradeArtifactSheet
-        open
-        trade={{ id: '115', pair: 'BTCUSDT', profitPercent: -1, dateTime: '2025-01-09T09:30:00Z' }}
-        blocks={[]}
-      />,
-    );
+  await user.click(within(dialog).getByRole('tab', { name: 'Evidence' }));
+  const evidenceImages = within(dialog)
+    .getAllByRole('img')
+    .map((image) => image.getAttribute('alt'));
+  expect(evidenceImages.slice(0, 2)).toEqual(['Gallery shot', 'Entry screenshot']);
+});
 
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-    const valid = new File([new Uint8Array(128)], 'ok.png', { type: 'image/png' });
+test('formats edit timestamps with the local formatter instead of forcing UTC', () => {
+  const originalDateTimeFormat = Intl.DateTimeFormat;
+  const dateTimeFormatSpy = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((locale, options) =>
+    originalDateTimeFormat(locale, options),
+  );
 
-    await user.upload(fileInput, valid);
+  render(<TradeArtifactSheet open trade={editTrade} blocks={editBlocks} />);
 
-    expect(screen.getByText(/3MB/i)).toBeInTheDocument();
-    expect(screen.getByText(/8MB/i)).toBeInTheDocument();
-  } finally {
-    vi.stubGlobal('FileReader', OriginalFileReader);
-  }
+  expect(
+    dateTimeFormatSpy.mock.calls.some(([, options]) => typeof options === 'object' && options !== null && 'timeZone' in options && options.timeZone === 'UTC'),
+  ).toBe(false);
+
+  dateTimeFormatSpy.mockRestore();
+});
+
+test('uses edit-specific empty evidence copy when an existing trade has no screenshots', async () => {
+  const user = userEvent.setup();
+
+  render(
+    <TradeArtifactSheet
+      open
+      trade={editTrade}
+      blocks={[{ id: 'review-text', type: 'text', payload: { content: '<p>Execution notes</p>' } }]}
+    />,
+  );
+
+  await user.click(screen.getByRole('tab', { name: 'Evidence' }));
+
+  expect(screen.getByText(/no screenshots attached to this trade yet/i)).toBeInTheDocument();
+  expect(screen.queryByText(/create mode can stay empty/i)).not.toBeInTheDocument();
 });

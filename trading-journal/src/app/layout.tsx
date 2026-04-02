@@ -1,10 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import './globals.css';
-import { Inter } from 'next/font/google';
-import { cn } from '@/lib/utils';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
+import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Trading Journal',
@@ -13,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={cn('font-sans', inter.variable)}>
-      <body className="bg-background text-foreground antialiased">{children}</body>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }

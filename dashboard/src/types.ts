@@ -7,7 +7,7 @@ export interface Channel {
   language: string
   niche: string
   pipeline_ids: string[]
-  default_pipeline_id: string
+  default_pipeline_id: string | null
   settings: {
     default_language: string
     default_tags: string[]

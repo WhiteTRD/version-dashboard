@@ -1,10 +1,17 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { ArtifactToolbar, type ArtifactQuickBlockType } from '@/components/artifact/artifact-toolbar';
+import { EntityArtifactDialog } from '@/components/artifact/entity-artifact-dialog';
 import { TimeframeChip } from '@/components/artifact/timeframe-chip';
 import { TradeArtifactEditor } from '@/components/artifact/trade-artifact-editor';
+import {
+  formatDateTimeInput,
+  normalizeTradeFormInput,
+  type TradeRecord,
+  type TradeSubmission,
+} from '@/lib/validation/trade-schema';
 import {
   ARTIFACT_SAVE_ERROR_MESSAGE,
   ARTIFACT_UPLOAD_ERROR_MESSAGE,
@@ -12,11 +19,14 @@ import {
   type ArtifactBlock,
 } from '@/lib/validation/artifact-schema';
 
+export type TradeArtifactMode = 'create' | 'edit';
+
 export type TradeArtifactTrade = {
   id: number | string;
   pair: string;
   profitPercent: number;
   dateTime: string;
+  setup?: string;
 };
 
 export type TradeArtifactBlock = ArtifactBlock;
@@ -25,22 +35,42 @@ type TradeArtifactSheetProps = {
   open: boolean;
   trade: TradeArtifactTrade;
   blocks: TradeArtifactBlock[];
+  mode?: TradeArtifactMode;
   onSave?: (blocks: TradeArtifactBlock[]) => Promise<unknown> | unknown;
+  onTradeSubmit?: (values: TradeSubmission) => Promise<unknown> | unknown;
+  initialTradeValues?: Partial<TradeRecord>;
   onOpenChange?: (open: boolean) => void;
   onBlocksChange?: (blocks: TradeArtifactBlock[]) => void;
 };
 
+type TradeFormState = {
+  id: string;
+  dateTime: string;
+  pair: string;
+  setup: string;
+  position: 'LONG' | 'SHORT';
+  riskPercent: string;
+  rrRatio: string;
+  followPlan: boolean;
+  isWin: boolean;
+  profitPercent: string;
+  mistakes: string;
+};
+
 const MAX_UPLOAD_BYTES_PER_FILE = 3 * 1024 * 1024;
 const MAX_UPLOAD_TOTAL_BYTES = 8 * 1024 * 1024;
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const createId = () => {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-
-  return `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
+const quickBlockFactories: Record<ArtifactQuickBlockType, () => TradeArtifactBlock> = {
+  timeframe: () => ({ id: createId(), type: 'timeframe', payload: { label: 'HTF' } }),
+  text: () => ({ id: createId(), type: 'text', payload: { content: '<p>Note...</p>' } }),
+  checklist: () => ({
+    id: createId(),
+    type: 'checklist',
+    payload: { items: [{ id: createId(), text: 'Checklist item', checked: false }] },
+  }),
+  callout: () => ({ id: createId(), type: 'callout', payload: { tone: 'info', content: '<p>Observation</p>' } }),
+  divider: () => ({ id: createId(), type: 'divider', payload: { label: '' } }),
+  gallery: () => ({ id: createId(), type: 'gallery', payload: { columns: 3, images: [] } }),
 };
 
 const calloutToneClasses: Record<'info' | 'success' | 'warning' | 'danger', string> = {
@@ -50,152 +80,97 @@ const calloutToneClasses: Record<'info' | 'success' | 'warning' | 'danger', stri
   danger: 'border-rose-500/35 bg-rose-500/10 text-rose-100',
 };
 
-const quickBlockFactories: Record<ArtifactQuickBlockType, () => TradeArtifactBlock> = {
-  timeframe: () => ({
-    id: createId(),
-    type: 'timeframe',
-    payload: { label: 'HTF' },
-  }),
-  text: () => ({
-    id: createId(),
-    type: 'text',
-    payload: { content: '<p>Note...</p>' },
-  }),
-  checklist: () => ({
-    id: createId(),
-    type: 'checklist',
-    payload: {
-      items: [{ id: createId(), text: 'Checklist item', checked: false }],
-    },
-  }),
-  callout: () => ({
-    id: createId(),
-    type: 'callout',
-    payload: { tone: 'info', content: '<p>Observation</p>' },
-  }),
-  divider: () => ({
-    id: createId(),
-    type: 'divider',
-    payload: { label: '' },
-  }),
-  gallery: () => ({
-    id: createId(),
-    type: 'gallery',
-    payload: { columns: 3, images: [] },
-  }),
+const createId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
+
+const createBlankTradeFormState = (): TradeFormState => ({
+  id: '',
+  dateTime: '',
+  pair: '',
+  setup: '',
+  position: 'LONG',
+  riskPercent: '',
+  rrRatio: '',
+  followPlan: false,
+  isWin: false,
+  profitPercent: '',
+  mistakes: '',
+});
+
+const toInputValue = (value?: number) => (value === undefined ? '' : String(value));
+
+const buildTradeFormState = (initialValues?: Partial<TradeRecord>): TradeFormState => {
+  const blank = createBlankTradeFormState();
+
+  if (!initialValues) {
+    return blank;
+  }
+
+  return {
+    ...blank,
+    id: toInputValue(initialValues.id),
+    dateTime: initialValues.dateTimeIso ? formatDateTimeInput(initialValues.dateTimeIso) : blank.dateTime,
+    pair: initialValues.pair ?? '',
+    setup: initialValues.setup ?? '',
+    position: initialValues.position ?? 'LONG',
+    riskPercent: toInputValue(initialValues.riskPercent),
+    rrRatio: toInputValue(initialValues.rrRatio),
+    followPlan: initialValues.followPlan ?? false,
+    isWin: initialValues.isWin ?? false,
+    profitPercent: toInputValue(initialValues.profitPercent),
+    mistakes: initialValues.mistakes?.join('\n') ?? '',
+  };
 };
 
 const formatTradeDateTime = (value: string) =>
-  new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(value));
+  new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 const formatProfitPercent = (value: number) => `${value > 0 ? '+' : ''}${value}%`;
 
 const readFileAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-        return;
-      }
-
-      reject(new Error('reader-result-error'));
-    };
+    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('reader-result-error')));
     reader.onerror = () => reject(new Error('reader-error'));
     reader.readAsDataURL(file);
   });
 
-export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, onBlocksChange }: TradeArtifactSheetProps) {
+const stripHtml = (value: string) => value.replace(/<[^>]+>/g, '').trim();
+
+export function TradeArtifactSheet({
+  open,
+  trade,
+  blocks,
+  mode = 'edit',
+  onSave,
+  onTradeSubmit,
+  initialTradeValues,
+  onOpenChange,
+  onBlocksChange,
+}: TradeArtifactSheetProps) {
   const [draftBlocks, setDraftBlocks] = useState<TradeArtifactBlock[]>(blocks);
+  const [tradeForm, setTradeForm] = useState<TradeFormState>(() => buildTradeFormState(initialTradeValues));
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLElement | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) {
       setDraftBlocks(blocks);
+      setTradeForm(buildTradeFormState(initialTradeValues));
       setErrorMessage(null);
+      setIsSaving(false);
     }
-  }, [blocks, open]);
+  }, [blocks, initialTradeValues, open]);
 
   useEffect(() => {
     onBlocksChange?.(draftBlocks);
   }, [draftBlocks, onBlocksChange]);
 
-  useLayoutEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onOpenChange?.(false);
-        return;
-      }
-
-      if (event.key !== 'Tab') {
-        return;
-      }
-
-      const dialog = dialogRef.current;
-
-      if (!dialog) {
-        return;
-      }
-
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-
-      if (focusable.length === 0) {
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-        return;
-      }
-
-      if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-
-      if (restoreFocusRef.current && document.contains(restoreFocusRef.current)) {
-        restoreFocusRef.current.focus();
-      }
-    };
-  }, [onOpenChange, open]);
-
   if (!open) {
     return null;
   }
-
-  const timeframeBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'timeframe' }> => block.type === 'timeframe');
-  const visualBlocks = draftBlocks.filter((block) => block.type === 'image' || block.type === 'gallery').length;
-  const checklistItems = draftBlocks
-    .filter((block): block is Extract<TradeArtifactBlock, { type: 'checklist' }> => block.type === 'checklist')
-    .flatMap((block) => block.payload.items);
-  const completedChecklistItems = checklistItems.filter((item) => item.checked).length;
 
   const updateBlock = (id: string, updater: (block: TradeArtifactBlock) => TradeArtifactBlock) => {
     setDraftBlocks((current) => current.map((block) => (block.id === id ? updater(block) : block)));
@@ -211,11 +186,10 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
 
   const handleUploadFiles = async (files: File[]) => {
     setErrorMessage(null);
-
-    const oversizeFile = files.find((file) => file.size > MAX_UPLOAD_BYTES_PER_FILE);
+    const oversize = files.find((file) => file.size > MAX_UPLOAD_BYTES_PER_FILE);
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
 
-    if (oversizeFile || totalSize > MAX_UPLOAD_TOTAL_BYTES) {
+    if (oversize || totalSize > MAX_UPLOAD_TOTAL_BYTES) {
       setErrorMessage(ARTIFACT_UPLOAD_ERROR_MESSAGE);
       return;
     }
@@ -232,10 +206,8 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
 
       setDraftBlocks((current) => {
         if (images.length === 1) {
-          const [image] = images;
-          return [...current, { id: createId(), type: 'image', payload: image }];
+          return [...current, { id: createId(), type: 'image', payload: images[0] }];
         }
-
         return [...current, { id: createId(), type: 'gallery', payload: { columns: 3, images } }];
       });
     } catch {
@@ -244,13 +216,9 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
   };
 
   const handleSave = async () => {
-    if (!onSave) {
-      return;
-    }
-
+    if (!onSave) return;
     setErrorMessage(null);
     setIsSaving(true);
-
     try {
       await onSave(normalizeArtifactBlocks(draftBlocks));
     } catch {
@@ -260,379 +228,652 @@ export function TradeArtifactSheet({ open, trade, blocks, onSave, onOpenChange, 
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.16),_transparent_28%),linear-gradient(180deg,_rgba(2,6,23,0.94),_rgba(2,6,23,0.98))] p-3 text-slate-100 backdrop-blur-sm sm:p-6"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onOpenChange?.(false);
-        }
-      }}
-    >
-      <aside
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="trade-artifact-sheet-title"
-        className="flex h-full w-full flex-col overflow-hidden rounded-[32px] border border-slate-800 bg-slate-950/90 shadow-[0_30px_120px_rgba(2,6,23,0.65)]"
-      >
-        <header className="border-b border-slate-800 bg-slate-950/95 px-5 py-4 sm:px-8">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.38em] text-cyan-300/75">Trade review canvas</p>
-              <h2 id="trade-artifact-sheet-title" className="text-3xl font-semibold tracking-tight text-white">
-                {trade.pair}
-              </h2>
-              <p className="text-sm text-slate-400">
-                {formatTradeDateTime(trade.dateTime)} · {formatProfitPercent(trade.profitPercent)}
-              </p>
+  const updateTradeField = <K extends keyof TradeFormState>(field: K, value: TradeFormState[K]) => {
+    setTradeForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const submitTrade = async () => {
+    if (!onTradeSubmit) {
+      return;
+    }
+
+    setErrorMessage(null);
+    setIsSaving(true);
+
+    let payload: TradeSubmission;
+
+    try {
+      payload = normalizeTradeFormInput({
+        id: tradeForm.id,
+        dateTime: tradeForm.dateTime,
+        pair: tradeForm.pair,
+        setup: tradeForm.setup,
+        position: tradeForm.position,
+        riskPercent: tradeForm.riskPercent,
+        rrRatio: tradeForm.rrRatio,
+        followPlan: tradeForm.followPlan,
+        isWin: tradeForm.isWin,
+        profitPercent: tradeForm.profitPercent,
+        mistakes: tradeForm.mistakes,
+      });
+    } catch {
+      setErrorMessage('Please check the entered values.');
+      setIsSaving(false);
+      return;
+    }
+
+    try {
+      await onTradeSubmit(payload);
+      onOpenChange?.(false);
+    } catch {
+      setErrorMessage('Unable to save the trade.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleTradeSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await submitTrade();
+  };
+
+  const timeframeBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'timeframe' }> => block.type === 'timeframe');
+  const textBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'text' }> => block.type === 'text');
+  const calloutBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'callout' }> => block.type === 'callout');
+  const checklistBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'checklist' }> => block.type === 'checklist');
+  const imageBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'image' }> => block.type === 'image');
+  const galleryBlocks = draftBlocks.filter((block): block is Extract<TradeArtifactBlock, { type: 'gallery' }> => block.type === 'gallery');
+  const reviewBlocks = draftBlocks.filter(
+    (
+      block,
+    ): block is Extract<
+      TradeArtifactBlock,
+      { type: 'timeframe' | 'text' | 'callout' | 'checklist' | 'divider' }
+    > => ['timeframe', 'text', 'callout', 'checklist', 'divider'].includes(block.type),
+  );
+  const evidenceBlocks = draftBlocks.filter(
+    (block): block is Extract<TradeArtifactBlock, { type: 'image' | 'gallery' }> => block.type === 'image' || block.type === 'gallery',
+  );
+  const checklistItems = checklistBlocks.flatMap((block) => block.payload.items);
+  const summaryText = stripHtml(textBlocks[0]?.payload.content ?? '');
+  const relatedSetupName = mode === 'create' ? tradeForm.setup.trim() : trade.setup?.trim();
+  const relatedPairName = mode === 'create' ? tradeForm.pair.trim() : trade.pair;
+
+  const renderBlockPreview = (block: TradeArtifactBlock) => {
+    if (block.type === 'timeframe') {
+      return (
+        <section key={block.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Timeframe</p>
+            <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-border/70 px-3 py-1 text-xs">
+              Remove
+            </button>
+          </div>
+          <div className="space-y-3">
+            <TimeframeChip label={block.payload.label} />
+            <input
+              type="text"
+              value={block.payload.label}
+              onChange={(event) => updateBlock(block.id, (current) => (current.type === 'timeframe' ? { ...current, payload: { label: event.target.value } } : current))}
+              className="w-full rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground outline-none"
+            />
+          </div>
+        </section>
+      );
+    }
+
+    if (block.type === 'text') {
+      return (
+        <section key={block.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Notes</p>
+            <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-border/70 px-3 py-1 text-xs">
+              Remove
+            </button>
+          </div>
+          <TradeArtifactEditor
+            value={block.payload.content}
+            onChange={(next) => updateBlock(block.id, (current) => (current.type === 'text' ? { ...current, payload: { content: next } } : current))}
+          />
+        </section>
+      );
+    }
+
+    if (block.type === 'callout') {
+      return (
+        <section key={block.id} className={`rounded-2xl border p-4 ${calloutToneClasses[block.payload.tone]}`}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em]">Callout</p>
+            <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-current/20 px-3 py-1 text-xs">
+              Remove
+            </button>
+          </div>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-[0.2em]">Tone</span>
+            <select
+              aria-label="Callout tone"
+              value={block.payload.tone}
+              onChange={(event) =>
+                updateBlock(block.id, (current) =>
+                  current.type === 'callout'
+                    ? { ...current, payload: { ...current.payload, tone: event.target.value as 'info' | 'success' | 'warning' | 'danger' } }
+                    : current,
+                )
+              }
+              className="rounded-xl border border-current/20 bg-background/20 px-2 py-1 text-xs"
+            >
+              <option value="info">Info</option>
+              <option value="success">Success</option>
+              <option value="warning">Warning</option>
+              <option value="danger">Danger</option>
+            </select>
+          </div>
+          <TradeArtifactEditor
+            value={block.payload.content}
+            onChange={(next) =>
+              updateBlock(block.id, (current) => (current.type === 'callout' ? { ...current, payload: { ...current.payload, content: next } } : current))
+            }
+          />
+        </section>
+      );
+    }
+
+    if (block.type === 'checklist') {
+      return (
+        <section key={block.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Checklist</p>
+            <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-border/70 px-3 py-1 text-xs">
+              Remove
+            </button>
+          </div>
+          <div className="space-y-3">
+            {block.payload.items.map((item) => (
+              <div key={item.id} className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={item.checked}
+                  onChange={(event) =>
+                    updateBlock(block.id, (current) =>
+                      current.type === 'checklist'
+                        ? { ...current, payload: { items: current.payload.items.map((candidate) => (candidate.id === item.id ? { ...candidate, checked: event.target.checked } : candidate)) } }
+                        : current,
+                    )
+                  }
+                  className="h-4 w-4 rounded border-border"
+                />
+                <input
+                  type="text"
+                  value={item.text}
+                  onChange={(event) =>
+                    updateBlock(block.id, (current) =>
+                      current.type === 'checklist'
+                        ? { ...current, payload: { items: current.payload.items.map((candidate) => (candidate.id === item.id ? { ...candidate, text: event.target.value } : candidate)) } }
+                        : current,
+                    )
+                  }
+                  className="flex-1 rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground outline-none"
+                />
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                updateBlock(block.id, (current) =>
+                  current.type === 'checklist'
+                    ? { ...current, payload: { items: [...current.payload.items, { id: createId(), text: 'New item', checked: false }] } }
+                    : current,
+                )
+              }
+              className="rounded-full border border-border/70 px-3 py-1.5 text-xs"
+            >
+              + Checklist item
+            </button>
+          </div>
+        </section>
+      );
+    }
+
+    if (block.type === 'divider') {
+      return (
+        <section key={block.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Divider</p>
+            <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-border/70 px-3 py-1 text-xs">
+              Remove
+            </button>
+          </div>
+          <hr className="border-border/70" />
+          <input
+            type="text"
+            value={block.payload.label ?? ''}
+            onChange={(event) => updateBlock(block.id, (current) => (current.type === 'divider' ? { ...current, payload: { label: event.target.value } } : current))}
+            className="mt-3 w-full rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground outline-none"
+            placeholder="Optional divider label"
+          />
+        </section>
+      );
+    }
+
+    return null;
+  };
+
+  const renderEvidenceBlock = (block: Extract<TradeArtifactBlock, { type: 'image' | 'gallery' }>) => {
+    if (block.type === 'image') {
+      return (
+        <section key={block.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Image</p>
+            <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-border/70 px-3 py-1 text-xs">
+              Remove
+            </button>
+          </div>
+          <img src={block.payload.src} alt={block.payload.alt || 'Artifact image'} className="max-h-96 w-full rounded-2xl object-cover" />
+          <input
+            type="text"
+            value={block.payload.caption ?? ''}
+            onChange={(event) => updateBlock(block.id, (current) => (current.type === 'image' ? { ...current, payload: { ...current.payload, caption: event.target.value } } : current))}
+            className="mt-3 w-full rounded-2xl border border-border/70 bg-background px-4 py-3 text-sm text-foreground outline-none"
+            placeholder="Caption"
+          />
+        </section>
+      );
+    }
+
+    return (
+      <section key={block.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Gallery</p>
+          <button type="button" onClick={() => removeBlock(block.id)} className="rounded-full border border-border/70 px-3 py-1 text-xs">
+            Remove
+          </button>
+        </div>
+        <div className={`grid gap-3 ${block.payload.columns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {block.payload.images.map((image) => (
+            <figure key={image.id} className="space-y-2">
+              <img src={image.src} alt={image.alt || 'Gallery image'} className="h-32 w-full rounded-2xl object-cover" />
+              {image.caption ? <figcaption className="text-xs text-muted-foreground">{image.caption}</figcaption> : null}
+            </figure>
+          ))}
+        </div>
+        <label className="mt-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground">
+          Columns
+          <select
+            value={block.payload.columns ?? 3}
+            onChange={(event) => updateBlock(block.id, (current) => (current.type === 'gallery' ? { ...current, payload: { ...current.payload, columns: Number(event.target.value) as 2 | 3 } } : current))}
+            className="rounded-xl border border-border/70 bg-background px-2 py-1 text-xs text-foreground"
+          >
+            <option value={2}>2</option>
+            <option value={3}>3</option>
+          </select>
+        </label>
+      </section>
+    );
+  };
+
+  const overviewContent =
+    mode === 'create' ? (
+      <form onSubmit={handleTradeSubmit} className="space-y-5">
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="space-y-2">
+            <span className="text-sm font-medium text-foreground">Date &amp; Time</span>
+            <input
+              type="text"
+              value={tradeForm.dateTime}
+              onChange={(event) => updateTradeField('dateTime', event.target.value)}
+              className="w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="2026-03-27 09:30"
+            />
+          </label>
+
+          <label className="space-y-2">
+            <span className="text-sm font-medium text-foreground">Pair</span>
+            <input
+              type="text"
+              value={tradeForm.pair}
+              onChange={(event) => updateTradeField('pair', event.target.value)}
+              className="w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="BTCUSDT"
+            />
+          </label>
+
+          <label className="space-y-2 md:col-span-2">
+            <span className="text-sm font-medium text-foreground">Setup</span>
+            <input
+              type="text"
+              value={tradeForm.setup}
+              onChange={(event) => updateTradeField('setup', event.target.value)}
+              className="w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="Setup#3"
+            />
+          </label>
+
+          <fieldset className="space-y-2 md:col-span-2">
+            <legend className="text-sm font-medium text-foreground">Position</legend>
+            <div className="flex flex-wrap gap-3">
+              {(['LONG', 'SHORT'] as const).map((position) => {
+                const id = `trade-position-${position.toLowerCase()}`;
+
+                return (
+                  <label
+                    key={position}
+                    htmlFor={id}
+                    className={`flex min-w-28 cursor-pointer items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-medium transition ${
+                      tradeForm.position === position
+                        ? 'border-primary/40 bg-primary/10 text-foreground'
+                        : 'border-border/70 bg-background/80 text-muted-foreground hover:border-border hover:bg-muted/60'
+                    }`}
+                  >
+                    <input
+                      id={id}
+                      type="radio"
+                      name="position"
+                      value={position}
+                      checked={tradeForm.position === position}
+                      onChange={() => updateTradeField('position', position)}
+                      className="sr-only"
+                    />
+                    <span>{position === 'LONG' ? 'Long' : 'Short'}</span>
+                  </label>
+                );
+              })}
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                ref={closeButtonRef}
-                type="button"
-                onClick={() => onOpenChange?.(false)}
-                aria-label="Close review"
-                className="rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
-              >
-                Close review
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving || !onSave}
-                className="rounded-full border border-cyan-400/50 bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500"
-              >
-                {isSaving ? 'Saving…' : 'Save artifact'}
-              </button>
+          </fieldset>
+
+          <label className="space-y-2">
+            <span className="text-sm font-medium text-foreground">Risk, %</span>
+            <input
+              type="number"
+              step="0.1"
+              value={tradeForm.riskPercent}
+              onChange={(event) => updateTradeField('riskPercent', event.target.value)}
+              className="w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="1"
+            />
+          </label>
+
+          <label className="space-y-2">
+            <span className="text-sm font-medium text-foreground">RR ratio</span>
+            <input
+              type="number"
+              step="0.1"
+              value={tradeForm.rrRatio}
+              onChange={(event) => updateTradeField('rrRatio', event.target.value)}
+              className="w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="2.2"
+            />
+          </label>
+
+          <label className="space-y-2">
+            <span className="text-sm font-medium text-foreground">Profit, %</span>
+            <input
+              type="number"
+              step="0.1"
+              value={tradeForm.profitPercent}
+              onChange={(event) => updateTradeField('profitPercent', event.target.value)}
+              className="w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="0"
+            />
+          </label>
+
+          <div className="space-y-2">
+            <span className="text-sm font-medium text-foreground">Flags</span>
+            <div className="flex flex-wrap gap-3">
+              <label className="flex cursor-pointer items-center gap-2 rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm font-medium text-foreground transition hover:border-border hover:bg-muted/60">
+                <input
+                  type="checkbox"
+                  checked={tradeForm.followPlan}
+                  onChange={(event) => updateTradeField('followPlan', event.target.checked)}
+                  className="h-4 w-4 rounded border-border"
+                />
+                Follow plan
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm font-medium text-foreground transition hover:border-border hover:bg-muted/60">
+                <input
+                  type="checkbox"
+                  checked={tradeForm.isWin}
+                  onChange={(event) => updateTradeField('isWin', event.target.checked)}
+                  className="h-4 w-4 rounded border-border"
+                />
+                Win
+              </label>
             </div>
           </div>
-        </header>
 
-        <div className="grid min-h-0 flex-1 gap-0 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <aside
-            aria-label="Trade review metadata"
-            className="overflow-y-auto border-b border-slate-800 bg-slate-950/75 px-5 py-5 lg:border-b-0 lg:border-r lg:px-6 lg:py-6"
-          >
-            <div className="space-y-5">
-              <section className="rounded-[28px] border border-slate-800 bg-slate-900/70 p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-slate-500">Review header</p>
-                <div className="mt-4 space-y-4">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Instrument</p>
-                    <h3 className="mt-1 text-xl font-semibold text-white">{trade.pair}</h3>
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.24em] text-slate-500">P&amp;L</p>
-                    <p className={`mt-1 text-2xl font-semibold ${trade.profitPercent >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                      {formatProfitPercent(trade.profitPercent)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Trade timestamp</p>
-                    <p className="mt-1 text-sm text-slate-300">{formatTradeDateTime(trade.dateTime)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Trade ID</p>
-                    <p className="mt-1 text-sm text-slate-300">{trade.id}</p>
-                  </div>
-                </div>
-              </section>
-
-              <section className="rounded-[28px] border border-slate-800 bg-slate-900/70 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-slate-500">Timeframes</p>
-                  <span className="text-xs text-slate-500">{timeframeBlocks.length} tagged</span>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {timeframeBlocks.length > 0 ? (
-                    timeframeBlocks.map((block) => <TimeframeChip key={block.id} label={block.payload.label} />)
-                  ) : (
-                    <p className="text-sm text-slate-500">No timeframe tags yet.</p>
-                  )}
-                </div>
-              </section>
-
-              <section className="rounded-[28px] border border-slate-800 bg-slate-900/70 p-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-slate-500">Review stats</p>
-                <dl className="mt-4 space-y-3 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-slate-400">Blocks</dt>
-                    <dd className="font-medium text-slate-100">{draftBlocks.length}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-slate-400">Checklist</dt>
-                    <dd className="font-medium text-slate-100">
-                      {completedChecklistItems}/{checklistItems.length}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-slate-400">Visuals</dt>
-                    <dd className="font-medium text-slate-100">{visualBlocks}</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
-          </aside>
-
-          <main aria-label="Trade review workspace" className="min-h-0 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
-            <div className="mx-auto max-w-5xl space-y-5 pb-8">
-              <section className="rounded-[32px] border border-slate-800 bg-slate-900/65 p-5 shadow-[0_30px_90px_rgba(15,23,42,0.25)]">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-cyan-300/75">Editorial workspace</p>
-                    <h3 className="mt-2 text-2xl font-semibold text-white">
-                      Build the review with timeframe context, screenshots, and execution evidence.
-                    </h3>
-                    <p className="mt-2 max-w-3xl text-sm text-slate-400">
-                      Keep the artifact structured like a desk review: metadata on the rail, evidence blocks in the main canvas, and a single save action when the story is coherent.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={isSaving || !onSave}
-                    aria-label="Save artifact from workspace"
-                    className="rounded-full border border-cyan-400/50 bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500"
-                  >
-                    {isSaving ? 'Saving…' : 'Save artifact'}
-                  </button>
-                </div>
-              </section>
-
-              <ArtifactToolbar onAddBlock={addBlock} onUploadFiles={handleUploadFiles} />
-
-              <div className="space-y-4">
-                {draftBlocks.length === 0 ? (
-                  <div className="rounded-[28px] border border-dashed border-slate-700 bg-slate-900/60 px-5 py-8 text-sm text-slate-400">
-                    Add a block to capture your HTF/MTF/LTF context, screenshots, and execution checklist.
-                  </div>
-                ) : null}
-
-                {draftBlocks.map((block) => (
-                  <section key={block.id} className="rounded-[28px] border border-slate-800 bg-slate-900/70 p-5 shadow-[0_18px_50px_rgba(15,23,42,0.2)]">
-                    <div className="mb-4 flex items-center justify-between gap-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-slate-500">{block.type}</p>
-                      <button
-                        type="button"
-                        onClick={() => removeBlock(block.id)}
-                        className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:bg-slate-900"
-                      >
-                        Remove
-                      </button>
-                    </div>
-
-                    {block.type === 'timeframe' ? (
-                      <div className="space-y-3">
-                        <TimeframeChip label={block.payload.label} />
-                        <input
-                          type="text"
-                          value={block.payload.label}
-                          onChange={(event) =>
-                            updateBlock(block.id, (current) =>
-                              current.type === 'timeframe' ? { ...current, payload: { label: event.target.value } } : current,
-                            )
-                          }
-                          className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20"
-                          placeholder="HTF"
-                        />
-                      </div>
-                    ) : null}
-
-                    {block.type === 'text' ? (
-                      <TradeArtifactEditor
-                        value={block.payload.content}
-                        onChange={(next) =>
-                          updateBlock(block.id, (current) => (current.type === 'text' ? { ...current, payload: { content: next } } : current))
-                        }
-                      />
-                    ) : null}
-
-                    {block.type === 'checklist' ? (
-                      <div className="space-y-3">
-                        {block.payload.items.map((item) => (
-                          <div key={item.id} className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 px-3 py-2">
-                            <input
-                              type="checkbox"
-                              checked={item.checked}
-                              onChange={(event) =>
-                                updateBlock(block.id, (current) =>
-                                  current.type === 'checklist'
-                                    ? {
-                                        ...current,
-                                        payload: {
-                                          items: current.payload.items.map((candidate) =>
-                                            candidate.id === item.id ? { ...candidate, checked: event.target.checked } : candidate,
-                                          ),
-                                        },
-                                      }
-                                    : current,
-                                )
-                              }
-                              className="h-4 w-4 rounded border-slate-500 bg-slate-950"
-                            />
-                            <input
-                              type="text"
-                              value={item.text}
-                              onChange={(event) =>
-                                updateBlock(block.id, (current) =>
-                                  current.type === 'checklist'
-                                    ? {
-                                        ...current,
-                                        payload: {
-                                          items: current.payload.items.map((candidate) =>
-                                            candidate.id === item.id ? { ...candidate, text: event.target.value } : candidate,
-                                          ),
-                                        },
-                                      }
-                                    : current,
-                                )
-                              }
-                              className="flex-1 rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20"
-                            />
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateBlock(block.id, (current) =>
-                              current.type === 'checklist'
-                                ? {
-                                    ...current,
-                                    payload: {
-                                      items: [...current.payload.items, { id: createId(), text: 'New item', checked: false }],
-                                    },
-                                  }
-                                : current,
-                            )
-                          }
-                          className="rounded-full border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-900"
-                        >
-                          + Checklist item
-                        </button>
-                      </div>
-                    ) : null}
-
-                    {block.type === 'callout' ? (
-                      <div className={`space-y-3 rounded-[24px] border p-4 ${calloutToneClasses[block.payload.tone]}`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-[0.2em]">Callout</span>
-                          <select
-                            aria-label="Callout tone"
-                            value={block.payload.tone}
-                            onChange={(event) =>
-                              updateBlock(block.id, (current) =>
-                                current.type === 'callout'
-                                  ? {
-                                      ...current,
-                                      payload: { ...current.payload, tone: event.target.value as 'info' | 'success' | 'warning' | 'danger' },
-                                    }
-                                  : current,
-                              )
-                            }
-                            className="rounded-xl border border-white/20 bg-slate-950/65 px-2 py-1 text-xs font-medium text-slate-100 outline-none"
-                          >
-                            <option value="info">Info</option>
-                            <option value="success">Success</option>
-                            <option value="warning">Warning</option>
-                            <option value="danger">Danger</option>
-                          </select>
-                        </div>
-                        <TradeArtifactEditor
-                          value={block.payload.content}
-                          onChange={(next) =>
-                            updateBlock(block.id, (current) =>
-                              current.type === 'callout' ? { ...current, payload: { ...current.payload, content: next } } : current,
-                            )
-                          }
-                        />
-                      </div>
-                    ) : null}
-
-                    {block.type === 'divider' ? (
-                      <div className="space-y-3">
-                        <div className="relative">
-                          <hr className="border-slate-700" />
-                          {block.payload.label ? (
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 bg-slate-900 px-1 text-xs text-slate-400">
-                              {block.payload.label}
-                            </span>
-                          ) : null}
-                        </div>
-                        <input
-                          type="text"
-                          value={block.payload.label ?? ''}
-                          onChange={(event) =>
-                            updateBlock(block.id, (current) =>
-                              current.type === 'divider' ? { ...current, payload: { label: event.target.value } } : current,
-                            )
-                          }
-                          placeholder="Optional divider label"
-                          className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20"
-                        />
-                      </div>
-                    ) : null}
-
-                    {block.type === 'image' ? (
-                      <div className="space-y-3">
-                        <img src={block.payload.src} alt={block.payload.alt || 'Artifact image'} className="max-h-80 w-full rounded-[24px] object-cover" />
-                        <input
-                          type="text"
-                          value={block.payload.caption ?? ''}
-                          onChange={(event) =>
-                            updateBlock(block.id, (current) =>
-                              current.type === 'image'
-                                ? { ...current, payload: { ...current.payload, caption: event.target.value } }
-                                : current,
-                            )
-                          }
-                          placeholder="Caption"
-                          className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20"
-                        />
-                      </div>
-                    ) : null}
-
-                    {block.type === 'gallery' ? (
-                      <div className="space-y-3">
-                        <div className={`grid gap-2 ${block.payload.columns === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                          {block.payload.images.map((image) => (
-                            <figure key={image.id} className="space-y-2">
-                              <img src={image.src} alt={image.alt || 'Gallery image'} className="h-32 w-full rounded-[20px] object-cover" />
-                              {image.caption ? <figcaption className="text-xs text-slate-400">{image.caption}</figcaption> : null}
-                            </figure>
-                          ))}
-                        </div>
-                        <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.15em] text-slate-400">
-                          Columns
-                          <select
-                            value={block.payload.columns ?? 3}
-                            onChange={(event) =>
-                              updateBlock(block.id, (current) =>
-                                current.type === 'gallery'
-                                  ? { ...current, payload: { ...current.payload, columns: Number(event.target.value) as 2 | 3 } }
-                                  : current,
-                              )
-                            }
-                            className="rounded-xl border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100"
-                          >
-                            <option value={2}>2</option>
-                            <option value={3}>3</option>
-                          </select>
-                        </label>
-                      </div>
-                    ) : null}
-                  </section>
-                ))}
-              </div>
-            </div>
-          </main>
+          <label className="space-y-2 md:col-span-2">
+            <span className="text-sm font-medium text-foreground">Mistakes</span>
+            <textarea
+              value={tradeForm.mistakes}
+              onChange={(event) => updateTradeField('mistakes', event.target.value)}
+              className="min-h-28 w-full rounded-2xl border border-border/70 bg-background/80 px-4 py-3 text-sm text-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20"
+              placeholder="Loss of context, late entry"
+            />
+          </label>
         </div>
 
         {errorMessage ? (
-          <div className="border-t border-rose-500/30 bg-rose-500/12 px-6 py-3 text-sm text-rose-200">{errorMessage}</div>
+          <p className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">{errorMessage}</p>
         ) : null}
-      </aside>
+      </form>
+    ) : (
+      <div className="space-y-4">
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-border/70 bg-muted/35 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Trade</p>
+            <p className="mt-2 font-semibold text-foreground">{trade.pair}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{formatTradeDateTime(trade.dateTime)}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-muted/35 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">P&amp;L</p>
+            <p className={`mt-2 font-semibold ${trade.profitPercent >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{formatProfitPercent(trade.profitPercent)}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{trade.profitPercent >= 0 ? 'Winning trade' : 'Losing trade'}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-muted/35 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Evidence</p>
+            <p className="mt-2 font-semibold text-foreground">{evidenceBlocks.length} blocks</p>
+            <p className="mt-1 text-sm text-muted-foreground">{imageBlocks.length} images, {galleryBlocks.length} galleries</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-muted/35 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Review</p>
+            <p className="mt-2 font-semibold text-foreground">{reviewBlocks.length} blocks</p>
+            <p className="mt-1 text-sm text-muted-foreground">{checklistItems.filter((item) => item.checked).length}/{checklistItems.length} checklist items done</p>
+          </div>
+        </section>
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="rounded-2xl border border-border/70 bg-background/70 p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Summary</p>
+            <p className="mt-3 text-sm text-foreground/90">{summaryText || 'No summary notes yet. Add text blocks in the Review tab.'}</p>
+          </div>
+          <div className="rounded-2xl border border-border/70 bg-background/70 p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Linked context</p>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Linked setup</dt>
+                <dd className="font-medium text-foreground">{relatedSetupName || 'Unlinked setup'}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Linked pair</dt>
+                <dd className="font-medium text-foreground">{relatedPairName || 'Unlinked pair'}</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </div>
+    );
+
+  const evidenceContent =
+    mode === 'create' ? (
+      <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-5 py-10 text-sm text-muted-foreground">
+        No screenshots yet. Create mode can stay empty until the first capture lands.
+      </div>
+    ) : evidenceBlocks.length ? (
+      <div className="space-y-4">{evidenceBlocks.map((block) => renderEvidenceBlock(block))}</div>
+    ) : (
+      <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-5 py-10 text-sm text-muted-foreground">
+        No screenshots attached to this trade yet.
+      </div>
+    );
+
+  const reviewContent =
+    mode === 'create' ? (
+      <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-5 py-10 text-sm text-muted-foreground">
+        Review tabs open after the trade is saved. Use Overview to capture the initial entry.
+      </div>
+    ) : (
+      <div className="space-y-4">
+        <ArtifactToolbar onAddBlock={addBlock} onUploadFiles={handleUploadFiles} />
+        {reviewBlocks.length ? (
+          <div className="space-y-4">{reviewBlocks.map((block) => renderBlockPreview(block))}</div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-5 py-10 text-sm text-muted-foreground">
+            Add notes, callouts, checklists, or timeframe tags to build the review narrative.
+          </div>
+        )}
+      </div>
+    );
+
+  const tabs = [
+    {
+      value: 'overview',
+      label: 'Overview',
+      content: overviewContent,
+    },
+    {
+      value: 'evidence',
+      label: 'Evidence',
+      content: evidenceContent,
+    },
+    {
+      value: 'review',
+      label: 'Review',
+      content: reviewContent,
+    },
+    {
+      value: 'related',
+      label: 'Related',
+      content: (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-2xl border border-border/70 bg-background/70 p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Linked setup</p>
+            <h3 className="mt-3 text-lg font-semibold text-foreground">{relatedSetupName || 'Unlinked setup'}</h3>
+            <p className="mt-2 text-sm text-muted-foreground">Keep the setup summary aligned with the trade artifact.</p>
+          </section>
+          <section className="rounded-2xl border border-border/70 bg-background/70 p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Linked pair</p>
+            <h3 className="mt-3 text-lg font-semibold text-foreground">{relatedPairName || 'Unlinked pair'}</h3>
+            <p className="mt-2 text-sm text-muted-foreground">Pair context stays attached to the artifact shell.</p>
+          </section>
+        </div>
+      ),
+    },
+  ];
+
+  const title = mode === 'create' ? 'New trade artifact' : trade.pair;
+  const subtitle =
+    mode === 'create'
+      ? 'Capture a new journal entry inside the shared artifact shell.'
+      : `${formatTradeDateTime(trade.dateTime)} · ${formatProfitPercent(trade.profitPercent)}`;
+  const meta = (
+    <>
+      <span className="inline-flex rounded-full border border-border/70 bg-muted/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        {mode === 'create' ? 'Create mode' : 'Edit mode'}
+      </span>
+      <span className="inline-flex rounded-full border border-border/70 bg-muted/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        Trade #{mode === 'create' ? tradeForm.id || 'auto' : trade.id}
+      </span>
+    </>
+  );
+  const rail = (
+    <div className="space-y-4">
+      <section className="rounded-2xl border border-border/70 bg-background/70 p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Artifact state</p>
+        <dl className="mt-3 space-y-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Mode</dt>
+            <dd className="font-medium text-foreground">{mode === 'create' ? 'Create mode' : 'Edit mode'}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Trade ID</dt>
+            <dd className="font-medium text-foreground">{mode === 'create' ? tradeForm.id || 'Auto' : trade.id}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Pair</dt>
+            <dd className="font-medium text-foreground">{relatedPairName || 'Pending'}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Direction</dt>
+            <dd className="font-medium text-foreground">{mode === 'create' ? tradeForm.position : 'Artifact review'}</dd>
+          </div>
+        </dl>
+      </section>
+      <section className="rounded-2xl border border-border/70 bg-background/70 p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{mode === 'create' ? 'Capture hints' : 'Trade snapshot'}</p>
+        {mode === 'create' ? (
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+            <li>Use local date and time in `YYYY-MM-DD HH:mm` format.</li>
+            <li>Pair is normalized on submit, so raw input is okay.</li>
+            <li>Mistakes can be separated by commas or new lines.</li>
+          </ul>
+        ) : (
+          <dl className="mt-3 space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">Date</dt>
+              <dd className="font-medium text-foreground">{formatTradeDateTime(trade.dateTime)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">P&amp;L</dt>
+              <dd className={trade.profitPercent >= 0 ? 'font-medium text-emerald-600' : 'font-medium text-rose-600'}>{formatProfitPercent(trade.profitPercent)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">Evidence</dt>
+              <dd className="font-medium text-foreground">{evidenceBlocks.length}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">Review</dt>
+              <dd className="font-medium text-foreground">{reviewBlocks.length}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
+      {errorMessage ? (
+        <section className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{errorMessage}</section>
+      ) : null}
     </div>
+  );
+  const actions =
+    mode === 'create' ? (
+      <button
+        type="button"
+        onClick={submitTrade}
+        disabled={isSaving || !onTradeSubmit}
+        className="rounded-full border border-primary/40 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:border-border/70 disabled:bg-muted disabled:text-muted-foreground"
+      >
+        {isSaving ? 'Saving…' : 'Save trade'}
+      </button>
+    ) : (
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={isSaving || !onSave}
+        className="rounded-full border border-primary/40 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:border-border/70 disabled:bg-muted disabled:text-muted-foreground"
+      >
+        {isSaving ? 'Saving…' : 'Save artifact'}
+      </button>
+    );
+
+  return (
+    <EntityArtifactDialog
+      open={open}
+      title={title}
+      subtitle={subtitle}
+      meta={meta}
+      tabs={tabs}
+      rail={rail}
+      actions={actions}
+      onOpenChange={onOpenChange ?? (() => undefined)}
+    />
   );
 }

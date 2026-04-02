@@ -1,10 +1,52 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
+import { beforeEach, test, vi } from 'vitest';
+
+const navigation = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  search: '',
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: navigation.push,
+    replace: navigation.replace,
+    refresh: navigation.refresh,
+  }),
+  usePathname: () => '/journal',
+  useSearchParams: () => new URLSearchParams(navigation.search),
+}));
+
 import { JournalPage } from '@/components/journal/journal-page';
 import { TradesTable } from '@/components/journal/trades-table';
 
+const emptyArtifactRoute = {
+  tradeId: null,
+  createTrade: false,
+  setupId: null,
+  createSetup: false,
+  pairId: null,
+  createPair: false,
+} as const;
+
+beforeEach(() => {
+  navigation.push.mockReset();
+  navigation.replace.mockReset();
+  navigation.refresh.mockReset();
+  navigation.search = '';
+});
+
 test('renders the approved trade ledger columns', () => {
-  render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
+  render(
+    <JournalPage
+      trades={[]}
+      stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }}
+      artifactRoute={emptyArtifactRoute}
+    />,
+  );
 
   expect(screen.getByRole('columnheader', { name: 'Trade' })).toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: /date & time/i })).toBeInTheDocument();
@@ -20,12 +62,19 @@ test('renders the approved trade ledger columns', () => {
 });
 
 test('sorts the trade ledger by clicking column headers', async () => {
+  const firstTradeDate = new Date(2025, 0, 9, 9, 30);
+  const secondTradeDate = new Date(2025, 0, 6, 14, 15);
+  const expectedFirstTradeDateTime = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(firstTradeDate);
+
   render(
     <TradesTable
       trades={[
         {
           id: 115,
-          dateTimeIso: '2025-01-09T09:30:00Z',
+          dateTimeIso: firstTradeDate.toISOString(),
           pair: 'BTCUSDT',
           setup: 'Setup#3',
           position: 'LONG',
@@ -39,7 +88,7 @@ test('sorts the trade ledger by clicking column headers', async () => {
         },
         {
           id: 114,
-          dateTimeIso: '2025-01-06T14:15:00Z',
+          dateTimeIso: secondTradeDate.toISOString(),
           pair: 'ETHUSDT',
           setup: 'Setup#2',
           position: 'SHORT',
@@ -56,8 +105,8 @@ test('sorts the trade ledger by clicking column headers', async () => {
   );
 
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('115');
-  expect(screen.getByText(/Jan 9, 2025/i)).toBeInTheDocument();
-  expect(screen.queryByText('2025-01-09T09:30:00Z')).not.toBeInTheDocument();
+  expect(await screen.findByText(expectedFirstTradeDateTime)).toBeInTheDocument();
+  expect(screen.queryByText(firstTradeDate.toISOString())).not.toBeInTheDocument();
   expect(screen.getByRole('columnheader', { name: /date & time/i })).toHaveAttribute('aria-sort', 'descending');
   expect(screen.getByRole('columnheader', { name: /trade/i })).not.toHaveAttribute('aria-sort');
 
@@ -65,6 +114,38 @@ test('sorts the trade ledger by clicking column headers', async () => {
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('114');
   expect(screen.getByRole('columnheader', { name: /trade/i })).toHaveAttribute('aria-sort', 'ascending');
   expect(screen.getByRole('columnheader', { name: /date & time/i })).not.toHaveAttribute('aria-sort');
+});
+
+test('renders a neutral timestamp placeholder in server markup before local-time hydration', () => {
+  const serverTradeDate = new Date(2025, 0, 9, 9, 30);
+  const expectedLocalTradeDateTime = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(serverTradeDate);
+
+  const html = renderToString(
+    <TradesTable
+      trades={[
+        {
+          id: 115,
+          dateTimeIso: serverTradeDate.toISOString(),
+          pair: 'BTCUSDT',
+          setup: 'Setup#3',
+          position: 'LONG',
+          riskPercent: 1,
+          rrRatio: 2.2,
+          followPlan: true,
+          isWin: true,
+          profitPercent: 1.8,
+          mistakes: ['Late entry'],
+          artifactBlocks: [],
+        },
+      ]}
+    />,
+  );
+
+  expect(html).toContain(`<time dateTime="${serverTradeDate.toISOString()}">—</time>`);
+  expect(html).not.toContain(expectedLocalTradeDateTime);
 });
 
 test('sorts mixed-width trade IDs numerically', () => {
@@ -130,6 +211,7 @@ test('formats quick stats with domain-specific units', () => {
     <JournalPage
       trades={[]}
       stats={{ trades: 12, winRate: 66.7, avgRR: 1.25, netProfit: 12.3, followPlan: 75 }}
+      artifactRoute={emptyArtifactRoute}
     />,
   );
 
@@ -140,45 +222,64 @@ test('formats quick stats with domain-specific units', () => {
   expect(screen.getByText('75.0%')).toBeInTheDocument();
 });
 
-test('renders the blotter workspace skeleton landmarks', () => {
-  render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
-
-  expect(screen.getByRole('region', { name: /journal workspace/i })).toHaveClass(
-    'grid',
-    'lg:grid-cols-[minmax(0,1.55fr)_minmax(340px,0.95fr)]',
+test('renders the blotter workspace without the legacy trade inspector region', () => {
+  render(
+    <JournalPage
+      trades={[]}
+      stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }}
+      artifactRoute={emptyArtifactRoute}
+    />,
   );
+
+  expect(screen.getByRole('region', { name: /journal workspace/i })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: /command bar/i })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: /command bar/i })).toHaveClass('sticky', 'top-4', 'z-20');
   expect(screen.getByRole('region', { name: /trade blotter/i })).toBeInTheDocument();
-  expect(screen.getByRole('region', { name: /trade inspector/i })).toBeInTheDocument();
-  expect(screen.getByText(/inspector placeholder/i)).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: /trade inspector/i })).not.toBeInTheDocument();
+  expect(screen.queryByText(/inspector placeholder/i)).not.toBeInTheDocument();
 });
 
-test('new trade trigger exposes disclosure semantics and toggles with the docked panel', async () => {
+test('new trade trigger pushes create artifact route state instead of opening a docked panel', async () => {
   const user = userEvent.setup();
 
-  render(<JournalPage trades={[]} stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }} />);
+  render(
+    <JournalPage
+      trades={[]}
+      stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }}
+      artifactRoute={emptyArtifactRoute}
+    />,
+  );
 
   const trigger = screen.getByRole('button', { name: /\+ new trade/i });
 
+  expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  expect(trigger).toHaveAttribute('aria-controls', 'journal-trade-entry-panel');
   expect(screen.queryByRole('region', { name: /quick trade entry/i })).not.toBeInTheDocument();
 
   await user.click(trigger);
 
-  const panel = screen.getByRole('region', { name: /quick trade entry/i });
-
-  expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  expect(panel).toHaveAttribute('id', 'journal-trade-entry-panel');
-
-  await user.click(screen.getByRole('button', { name: /close/i }));
-
-  expect(screen.queryByRole('region', { name: /quick trade entry/i })).not.toBeInTheDocument();
-  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(navigation.push).toHaveBeenCalledWith('/journal?createTrade=1');
+  expect(screen.queryByRole('dialog', { name: /new trade/i })).not.toBeInTheDocument();
 });
 
-test('clicking a trade row selects it in the inspector without opening the review dialog', async () => {
+test('renders the create trade artifact from route state', async () => {
+  render(
+    <JournalPage
+      trades={[]}
+      stats={{ trades: 0, winRate: 0, avgRR: 0, netProfit: 0, followPlan: 0 }}
+      artifactRoute={{ ...emptyArtifactRoute, createTrade: true }}
+    />,
+  );
+
+  expect(await screen.findByRole('dialog', { name: /new trade/i }, { timeout: 3_000 })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Evidence' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Review' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Related' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: /quick trade entry/i })).not.toBeInTheDocument();
+});
+
+test('clicking a trade row pushes trade artifact route state instead of selecting an inspector', async () => {
   const user = userEvent.setup();
 
   render(
@@ -214,23 +315,18 @@ test('clicking a trade row selects it in the inspector without opening the revie
         },
       ]}
       stats={{ trades: 2, winRate: 50, avgRR: 0.6, netProfit: 0.8, followPlan: 50 }}
+      artifactRoute={emptyArtifactRoute}
     />,
   );
 
-  expect(screen.getByText(/select a trade to inspect/i)).toBeInTheDocument();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
   await user.click(screen.getByRole('row', { name: /114.*ethusdt.*reclaim/i }));
 
-  const inspector = screen.getByRole('region', { name: /trade inspector/i });
-
-  expect(within(inspector).getByRole('heading', { name: /trade 114/i })).toBeInTheDocument();
-  expect(within(inspector).getByText('ETHUSDT')).toBeInTheDocument();
-  expect(within(inspector).getByText('Reclaim')).toBeInTheDocument();
+  expect(navigation.push).toHaveBeenCalledWith('/journal?tradeId=114');
+  expect(screen.queryByRole('region', { name: /trade inspector/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-test('pressing enter on a focused trade row still opens the review dialog', async () => {
+test('pressing enter on a focused trade row pushes the same artifact route state', async () => {
   const user = userEvent.setup();
 
   render(
@@ -252,6 +348,7 @@ test('pressing enter on a focused trade row still opens the review dialog', asyn
         },
       ]}
       stats={{ trades: 1, winRate: 100, avgRR: 2.2, netProfit: 1.8, followPlan: 100 }}
+      artifactRoute={emptyArtifactRoute}
     />,
   );
 
@@ -261,57 +358,6 @@ test('pressing enter on a focused trade row still opens the review dialog', asyn
 
   await user.keyboard('{Enter}');
 
-  expect(await screen.findByRole('dialog')).toBeInTheDocument();
-  expect(screen.getAllByRole('heading', { name: 'BTCUSDT' }).length).toBeGreaterThan(0);
-});
-
-test('keyboard selection can update the inspector without opening the review dialog', async () => {
-  const user = userEvent.setup();
-
-  render(
-    <JournalPage
-      trades={[
-        {
-          id: 115,
-          dateTimeIso: '2025-01-09T09:30:00Z',
-          pair: 'BTCUSDT',
-          setup: 'Breakout',
-          position: 'LONG',
-          riskPercent: 1,
-          rrRatio: 2.2,
-          followPlan: true,
-          isWin: true,
-          profitPercent: 1.8,
-          mistakes: [],
-          artifactBlocks: [{ id: '1', type: 'timeframe', payload: { label: 'HTF' } }],
-        },
-        {
-          id: 114,
-          dateTimeIso: '2025-01-06T14:15:00Z',
-          pair: 'ETHUSDT',
-          setup: 'Reclaim',
-          position: 'SHORT',
-          riskPercent: 1.5,
-          rrRatio: -1,
-          followPlan: false,
-          isWin: false,
-          profitPercent: -1,
-          mistakes: ['Lost of context'],
-          artifactBlocks: [],
-        },
-      ]}
-      stats={{ trades: 2, winRate: 50, avgRR: 0.6, netProfit: 0.8, followPlan: 50 }}
-    />,
-  );
-
-  const row = screen.getByRole('row', { name: /114.*ethusdt.*reclaim/i });
-  row.focus();
-  expect(row).toHaveFocus();
-
-  await user.keyboard(' ');
-
-  const inspector = screen.getByRole('region', { name: /trade inspector/i });
-
-  expect(within(inspector).getByRole('heading', { name: /trade 114/i })).toBeInTheDocument();
+  expect(navigation.push).toHaveBeenCalledWith('/journal?tradeId=115');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

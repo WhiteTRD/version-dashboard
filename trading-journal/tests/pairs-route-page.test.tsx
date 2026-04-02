@@ -41,7 +41,9 @@ test('parses search params and forwards pair artifact route state to PairsWorksp
 
   expect(mocks.listPairs).toHaveBeenCalledTimes(1);
   expect(mocks.pairsWorkspace).toHaveBeenCalledTimes(1);
-  expect(mocks.pairsWorkspace.mock.calls[0][0]).toEqual(
+  const pairsWorkspaceProps = ((mocks.pairsWorkspace.mock.calls as unknown) as Array<[unknown]>)[0]?.[0];
+
+  expect(pairsWorkspaceProps).toEqual(
     expect.objectContaining({
       artifactRoute: {
         tradeId: null,

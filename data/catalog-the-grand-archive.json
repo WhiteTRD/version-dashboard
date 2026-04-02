@@ -138,7 +138,14 @@
     { "aircraft": "Dornier Do 335 Pfeil", "country": "Germany", "videos": ["Dornier Do-335: The Luftwaffe's Last Great Piston Fighter"] },
     { "aircraft": "Heinkel He 177 Greif", "country": "Germany", "videos": ["Heinkel He 177: Why Germany's 'Strategic' Bomber Fell Short"] },
     { "aircraft": "Polikarpov I-185", "country": "USSR", "videos": ["Why the I-185 Was the Best Soviet Fighter You Never Heard Of"] },
-    { "aircraft": "Yokosuka MXY-7 Ohka", "country": "Japan", "videos": ["The Suicide Rocket Plane of WW2"] }
+    { "aircraft": "Yokosuka MXY-7 Ohka", "country": "Japan", "videos": ["The Suicide Rocket Plane of WW2"] },
+    { "aircraft": "Nieuport IV", "country": "France", "videos": [] },
+    { "aircraft": "Wright Flyer", "country": "USA", "videos": [] },
+    { "aircraft": "Junkers J.I", "country": "Germany", "videos": [] },
+    { "aircraft": "Savoia-Marchetti S.55", "country": "Italy", "videos": [] },
+    { "aircraft": "Polikarpov U-2 (Po-2)", "country": "USSR", "videos": [] },
+    { "aircraft": "Dornier Do X", "country": "Germany", "videos": [] },
+    { "aircraft": "Fokker F.VII", "country": "Netherlands", "videos": [] }
   ],
   "non_aircraft_videos": [
     "Why Pilots Cranked the Handle 140 Times?",
@@ -159,16 +166,16 @@
     "Atomic Aircraft: Myth or Reality?"
   ],
   "stats": {
-    "total_aircraft": 130,
+    "total_aircraft": 137,
     "by_country": {
-      "USA": 34,
+      "USA": 35,
       "UK": 28,
-      "Germany": 22,
+      "Germany": 24,
       "Japan": 15,
-      "Italy": 14,
-      "USSR": 12,
-      "France": 5,
-      "Netherlands": 3,
+      "Italy": 15,
+      "USSR": 13,
+      "France": 6,
+      "Netherlands": 4,
       "Poland": 2,
       "Romania": 1,
       "Czechoslovakia": 1,

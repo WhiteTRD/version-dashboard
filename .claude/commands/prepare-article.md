@@ -7,53 +7,68 @@ description: Парсить статті з airwar.ru для каналу Grand 
 
 Скіл підготовки матеріалів для відео на каналі The Grand Archive.
 
-## Що робить
+## Workflow (ВАЖЛИВО — дотримуйся порядку)
 
-1. Читає CSV з airwar.ru статтями (`C:\Users\vanya\OneDrive\Desktop\youtube\video\18k-0-1960.csv`)
-2. Фільтрує: виключає вже покриті літаки (з `data/catalog-the-grand-archive.json`)
-3. Перевіряє кожну сторінку: потрібно 15+ фото літаків
-4. Відсіює статті з більше 50000 символів
-5. Для кожної підходящої статті:
-   - Парсить чистий текст з правильними абзацами → `output/<slug>/article.txt`
-   - Завантажує повнорозмірні фото літаків (без іконок, без кольорових схем, без креслень) → `output/<slug>/photos/`
-
-## Як запускати
-
-### Dry-run (перевірити фільтр, нічого не завантажувати):
+### Крок 1: Отримай список кандидатів
 ```bash
 cd "C:/Users/vanya/OneDrive/Desktop/Version"
-PYTHONIOENCODING=utf-8 python3 scripts/prepare_articles.py --dry-run --limit=10
+PYTHONIOENCODING=utf-8 python3 scripts/prepare_articles.py --candidates --limit=50
 ```
+Це виведе список літаків з CSV які підходять по кількості символів (до 50000).
 
-### Підготувати N статей:
-```bash
-cd "C:/Users/vanya/OneDrive/Desktop/Version"
-PYTHONIOENCODING=utf-8 python3 scripts/prepare_articles.py --limit=5
+### Крок 2: AI-фільтрація (ТИ робиш це сам)
+Прочитай каталог вже знятих літаків:
 ```
+data/catalog-the-grand-archive.json
+```
+Порівняй КОЖНОГО кандидата з каталогом використовуючи свої знання авіації:
+- **Один і той же літак** навіть якщо назви відрізняються (напр. "Sopwith 1½ Strutter" = "Sopwith 1.5 Strutter", "А6М Зеро" = "A6M Reisen", "Мессершмитт Bf.109" = "Messerschmitt Bf 109")
+- **Різні модифікації одного літака** = вже покритий (напр. "P-40B Tomahawk" якщо вже є "Curtiss P-40 Tomahawk")
+- **Різні літаки** з схожими назвами = НЕ покритий (напр. "Bf 109" і "Bf 110" — різні літаки)
+- Не-літаки (люди, події, книги) = пропустити
 
-### Спарсити одну конкретну статтю:
+Відфільтруй і залиш тільки ТІ, про які ще НЕ було відео.
+
+### Крок 3: Перевір фото
+Для кожного відфільтрованого кандидата запусти:
 ```bash
 cd "C:/Users/vanya/OneDrive/Desktop/Version"
-python3 scripts/parse_airwar.py "http://www.airwar.ru/enc/fww2/p40b.html" output/p40b
+python3 scripts/parse_airwar.py "<url>" "<temp_dir>"
+```
+Або запусти пакетно — збережи URL в файл і:
+```bash
+PYTHONIOENCODING=utf-8 python3 scripts/prepare_articles.py --urls=approved_urls.txt --limit=N
+```
+Потрібно 15+ фото на сторінці.
+
+### Крок 4: Парсинг та завантаження
+Для підтверджених статей скрипт створює:
+```
+C:\Users\vanya\OneDrive\Desktop\youtube\video\all video\NEW\
+  └── <Aircraft Name>\
+      ├── audio\                          (порожня)
+      ├── <Aircraft Name>_images\         (фото літаків — тільки JPG, без іконок)
+      └── <Aircraft Name>_script.txt      (текст з абзацами)
 ```
 
 ## Аргумент $ARGUMENTS
 
-Якщо користувач передає аргумент:
-- Число (наприклад `5`) → запусти з `--limit=5`
-- `dry` або `dry-run` → запусти з `--dry-run --limit=10`
-- URL airwar.ru → запусти parse_airwar.py на цю конкретну URL
-- Назва літака → знайди його в CSV та спарси
+Якщо користувач передає:
+- Число (наприклад `5`) → виконай повний workflow для 5 статей
+- `dry` або `dry-run` → покажи кандидатів після AI-фільтрації, не завантажуй
+- URL airwar.ru → спарси цю конкретну статтю напряму
+- Назва літака → знайди в CSV, перевір чи не покритий, спарси
 
 ## Результат
 
-Після виконання повідом:
-- Скільки статей пройшло фільтр
-- Для кожної: назва літака, кількість символів, кількість фото
-- Шлях до output директорії
+Повідом користувачу:
+- Скільки кандидатів було
+- Скільки відфільтровано (вже покриті)
+- Скільки пройшло перевірку фото
+- Для кожного: назва, кількість символів, кількість фото, шлях до папки
 
-## Файли скрипту
+## Файли
 
-- `scripts/prepare_articles.py` — основний пайплайн (фільтрація + парсинг)
-- `scripts/parse_airwar.py` — парсер однієї статті airwar.ru
-- `data/catalog-the-grand-archive.json` — каталог вже покритих літаків
+- `scripts/prepare_articles.py` — пайплайн (фільтрація по chars + фото, парсинг)
+- `scripts/parse_airwar.py` — парсер однієї статті
+- `data/catalog-the-grand-archive.json` — каталог покритих літаків (130 шт)
